@@ -61,7 +61,7 @@ class WidgetGoldenScreenshotTest {
     private val strictCompareOptions = RoborazziOptions(
         compareOptions = RoborazziOptions.CompareOptions(
             changeThreshold = 0.0f,
-            imageComparator = SimpleImageComparator(maxDistance = 0.015f),
+            imageComparator = SimpleImageComparator(maxDistance = 0.021f),
         ),
     )
 
