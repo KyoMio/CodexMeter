@@ -11,6 +11,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziComposeLocaleOption
 import com.github.takahirom.roborazzi.RoborazziComposeOptions
@@ -56,8 +57,12 @@ class WidgetGoldenScreenshotTest {
     }
 
     private val fixedNow: Instant = Instant.parse("2026-05-23T12:00:00Z")
+    // Zero changed-pixel ratio; maxDistance absorbs <=3/255 ARM64 vs x86_64 Skia BlurMaskFilter rounding.
     private val strictCompareOptions = RoborazziOptions(
-        compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.0f),
+        compareOptions = RoborazziOptions.CompareOptions(
+            changeThreshold = 0.0f,
+            imageComparator = SimpleImageComparator(maxDistance = 0.015f),
+        ),
     )
 
     @ExperimentalGlanceRemoteViewsApi
