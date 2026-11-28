@@ -86,3 +86,22 @@
 ## 六、CM-10 R1 同步（2026-11-28）
 
 NotificationTargetBoundary 落地——target-recheck 与系统 post 拆分为 `CheckTarget`/`PostPublish` 两步（判决强制要求，忠实「重核与落地非原子」的实现形态），两步共享 `targetHeld` 互斥；`SwitchSelection` 写侧同样在互斥内（`~targetHeld` 前置）。拆步全不变量翻绿：7,236,915 distinct / 深度 35 / exit 0。反向变异（写侧摘掉 `~targetHeld`）第 9 状态 `InvNoCrossAccountPollution` 违规 exit 12——证明绿是互斥语义的绿而非模型形状。锁序约束：commitMutex → boundary（生产实现）；写侧持 boundary 期间不嵌套 commitMutex。
+
+## 七、CM-9 验收同步（2026-11-29）
+
+**立案原委**：CM-7 R2 判决实证——「通知目标重读早于账号切换生效」交错下，A 的刷新在 B 已生效的世界仍按 A 标题发布（判决建议修法：最终发布与切换生效点串行化）。验收口径：规约同步验证「落地账号相符」不变量翻绿。
+
+**机制盘点结论**：CM-10 已落地双机制（①target-recheck 重核：CheckTarget 按落地瞬间 selected 复核，漂移则弃发；②写侧串行化：SwitchSelection 与 post 共享 NotificationTargetBoundary）。CM-9 的缺口在验收同步：pass.cfg 未纳入不变量②、翻绿实证未跑、「只靠互斥去掉重核」变异未验。
+
+**红绿实证**（tlc -deadlock -workers auto，MaxGen=6 MaxSessions=2，证据 Shared/zen-remote-acceptance/CM-9-20261128144822/tlc/）：
+
+| 运行 | 规约形态 | 结果 |
+|---|---|---|
+| 绿灯（验收对象） | 修复后原版 + 本单同步后的 pass.cfg（含 InvNoCrossAccountPollution） | **exit 0，20,494,803 states / 7,236,915 distinct / 深度 35，队列清零无错误** |
+| 红 M1（原始竞态还原） | 去 recheck + 去写侧串行化（CM-7 判决的 bug 形态） | **exit 12，InvNoCrossAccountPollution 违规，深度 10 反例** |
+| 红 M2（只留互斥、去重核） | 保留 `~targetHeld` 排队、CheckTarget 不复核账号 | **exit 12，深度 9 反例**——证明互斥本身不够：发布可在切换生效前排完，但 recheck 缺失时先切换后读目标的交错仍会带错账号内容落地 |
+| 红 M3（只留重核、去互斥） | 保留 recheck、SwitchSelection 不排 boundary | **exit 12，深度 9 反例**——证明重核本身不够：切换可插进 CheckTarget 与 PostPublish 之间 |
+
+**结论**：重核与互斥两道机制缺一不可，互为必要——任一单独存在时「落地账号相符」均不成立。三红 + 一绿双向闭合，排除「绿因路径变死」。
+
+**Robolectric 回归**（判决两路交错+写侧枚举覆盖）：`Cm10NotificationTargetRaceTest` 6/6 通过（含 `switch saved after target read drops stale alpha notification` 成功路与 `failed refresh after target read also drops stale alpha` 失败路——判决表格两路）、`Cm10R2BoundaryCoverageTest` 7/7 通过。BUILD SUCCESSFUL。
