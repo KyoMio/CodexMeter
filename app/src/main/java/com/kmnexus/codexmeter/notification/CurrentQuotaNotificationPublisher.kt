@@ -31,12 +31,6 @@ class CurrentQuotaNotificationPublisher(
     private val currencyPreferenceReader: CurrencyPreferenceReader = NoopCurrencyPreferenceReader,
     private val exchangeRateReader: ExchangeRateReader = NoopExchangeRateReader,
 ) : CurrentQuotaStatePublisher, PerAccountQuotaEffectPublisher {
-    /**
-     * Updates or cancels the single persistent status notification (`STATUS_CHANNEL_ID`).
-     * Per-account effects (quota alerts and account error notifications) belong in
-     * [publishAccountEffects] so refreshes of non-selected or non-status-bound accounts never lose
-     * alerts or error notifications under the status epoch guard.
-     */
     override suspend fun publish(state: CurrentQuotaState) {
         val options = optionsReader.currentOptions()
         if (!options.notificationPermissionAvailable || !options.statusNotificationEnabled) {
@@ -44,16 +38,6 @@ class CurrentQuotaNotificationPublisher(
             return
         }
         val statusState = statusNotificationStateLoader.loadStatusNotificationState(refreshedState = state)
-        // CM-10: re-resolve the notification target immediately before posting. Loading the
-        // status state above is a suspendable chain, and an account switch can complete while it
-        // is in flight — the epoch guard clears the write, but the notification content is
-        // re-targeted at the selection, so validation alone cannot see the drift.
-        //
-        // CM-10 R1: the re-check and the system post share ONE mutex with every target-changing
-        // write. Inside the boundary: either the write already committed (re-check sees the new
-        // target and drops) or the write still waits for the mutex (post is correct for the
-        // target at post time). Target writers never hold this lock while re-entering this
-        // publisher, so the boundary cannot deadlock against the post.
         notificationTargetBoundary.serialize {
             if (!notificationTargetMatchesSelection(statusState)) {
                 return@serialize
@@ -69,13 +53,6 @@ class CurrentQuotaNotificationPublisher(
         }
     }
 
-    /**
-     * CM-10 drop-if-mismatch guard: compares the account the loaded state was built for against
-     * the target resolved fresh at the posting boundary. A null resolver keeps legacy behavior
-     * (tests wiring publishers without a selection store). When the target disappears entirely
-     * (account deleted), the notification is likewise stale content for a gone account — dropped;
-     * the deletion republish path cancels the notification on its own.
-     */
     private suspend fun notificationTargetMatchesSelection(state: CurrentQuotaState): Boolean {
         val resolver = notificationTargetResolver
         val result: Boolean
@@ -95,11 +72,6 @@ class CurrentQuotaNotificationPublisher(
         return result
     }
 
-    /**
-     * Per-account notification effects: quota threshold alerts and account error notifications.
-     * Fires for every refreshed account regardless of which account is selected on Home or pinned
-     * to the persistent status notification.
-     */
     override suspend fun publishAccountEffects(state: CurrentQuotaState) {
         val options = optionsReader.currentOptions()
         if (!options.notificationPermissionAvailable) return

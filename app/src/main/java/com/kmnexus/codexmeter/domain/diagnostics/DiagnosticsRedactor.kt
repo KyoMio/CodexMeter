@@ -4,9 +4,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Central redaction boundary for diagnostic text before it can reach copyable output or logs.
- */
 object DiagnosticsRedactor {
     private const val REDACTED = "[REDACTED]"
     private val safeStandaloneStateValues = setOf("failed", "authRequired", "stale")

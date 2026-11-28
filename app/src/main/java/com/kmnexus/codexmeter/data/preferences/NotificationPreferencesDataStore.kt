@@ -142,15 +142,6 @@ class NotificationPreferencesDataStore(
         return safeCaution to safeWarning
     }
 
-    /**
-     * One-shot upgrade migration: the removed "follow current account" notification setting was
-     * stored as absent keys (null). Lock it to whichever default account the same DataStore pointed
-     * at when this build first reads preferences, so the notification target does not change. The
-     * two stores intentionally share this DataStore file, so the default selection is readable here
-     * without a dependency. Users who never configured a notification account but already had a
-     * default get it locked to that default; fresh installs (no default yet) materialize on first
-     * read after one is written — same outcome, since nothing can unset it afterwards.
-     */
     private suspend fun migrateNotificationAccountSelection(stored: Preferences): Preferences {
         if (stored.toPersistentNotificationAccount() != null) return stored
         val hasDefaultSelection = stored[CurrentAccountPreferences.Keys.CURRENT_PROVIDER_ID]

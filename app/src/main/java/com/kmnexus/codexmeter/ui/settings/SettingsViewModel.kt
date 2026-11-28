@@ -107,12 +107,10 @@ data class SettingsAlertsUi(
     val quotaAlertsEnabled: Boolean = true,
     val accountErrorsEnabled: Boolean = true,
     val thresholds: SettingsAlertThresholdsUi = SettingsAlertThresholdsUi(),
-    // Balance-type providers (e.g. DeepSeek) alert on a currency amount, not a percent.
     val balanceCaution: Double = DEFAULT_BALANCE_CAUTION_THRESHOLD,
     val balanceWarning: Double = DEFAULT_BALANCE_WARNING_THRESHOLD,
 )
 
-/** One lockable notification target. No "follow" option remains: the account is fixed. */
 data class SettingsNotificationAccountSelection(
     val providerId: ProviderId,
     val localAccountId: LocalAccountId,
@@ -127,7 +125,6 @@ data class SettingsNotificationAccountChoice(
 
 data class SettingsPersistentNotificationUi(
     val enabled: Boolean = true,
-    /** Null until the migration locks a concrete account or the device has no accounts. */
     val accountSelection: SettingsNotificationAccountSelection? = null,
     val accountChoices: List<SettingsNotificationAccountChoice> = emptyList(),
     val selectedWindowId: QuotaWindowId = DEFAULT_NOTIFICATION_WINDOW_ID,
@@ -149,7 +146,6 @@ data class SettingsAppearanceUi(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
 )
 
-/** Reschedules the background refresh worker when the interval changes (0 minutes = cancel/manual). */
 fun interface BackgroundRefreshScheduler {
     fun applyIntervalMinutes(minutes: Int)
 }
@@ -158,7 +154,6 @@ object NoopBackgroundRefreshScheduler : BackgroundRefreshScheduler {
     override fun applyIntervalMinutes(minutes: Int) = Unit
 }
 
-/** Schedules or cancels the daily update-check worker when the auto-check toggle changes. */
 fun interface UpdateCheckScheduler {
     fun setAutoCheckEnabled(enabled: Boolean)
 }
@@ -248,7 +243,6 @@ data class DiagnosticsAccountAlertConfig(
     val enabledWindowIds: List<String>,
 )
 
-/** 结构化 WorkManager 诊断；由采集层填充，由 buildDiagnosticsCopyModel 渲染。 */
 data class WorkManagerDiagnostics(
     val periodicStatus: String,
     val periodicRunAttemptCount: Int? = null,
@@ -291,9 +285,7 @@ data class SettingsDiagnosticsInput(
     val deviceCodeLoginExpiresAt: String? = null,
     val workManagerStatus: String = "not_wired",
     val notificationPermissionStatus: String = "unknown",
-    // A: 参考时刻
     val generatedAtMillis: Long? = null,
-    // B: 运行环境
     val androidRelease: String? = null,
     val deviceModel: String? = null,
     val locale: String? = null,
@@ -303,16 +295,12 @@ data class SettingsDiagnosticsInput(
     val dataSaver: String? = null,
     val appFirstInstallAt: String? = null,
     val appLastUpdateAt: String? = null,
-    // C: WorkManager 加深
     val workManagerRunAttemptCount: Int? = null,
     val workManagerNextScheduleAt: String? = null,
     val workManagerStopReason: String? = null,
     val onceWorkManagerStatus: String? = null,
-    // D: 连续失败
     val consecutiveFailures: Int? = null,
-    // E: 全账号摘要
     val accountSummaries: List<DiagnosticsAccountSummary> = emptyList(),
-    // F: App 配置
     val roomSchemaVersion: Int? = null,
     val retentionDays: String? = null,
     val refreshIntervalMinutes: Int? = null,
@@ -362,22 +350,10 @@ class SettingsViewModel(
         ),
     )
     private val notificationPreferenceWriteMutex = Mutex()
-    /**
-     * Guards local edits only while a notification-preferences write is in flight or completed
-     * during a store read: a late-arriving read must not overwrite the edit the user just made,
-     * but once writes settle the next loadSettings applies the persisted values — including
-     * rebinding done elsewhere, such as the account-deletion notification fallback.
-     */
     private var notificationPreferenceWritesInFlight = 0
     private var notificationPreferenceWritesCommitted = 0
     private var latestNotificationPreferences = NotificationPreferences()
 
-    /**
-     * Same late-read protection for the other persisted settings: a loadSettings read started
-     * before a local write must not apply its stale result afterwards. Bumped by every writer of
-     * the corresponding store (user edits and internal writes alike); the read captures the
-     * counter before it starts and applies only if it still matches.
-     */
     private var retentionStoreWriteVersion = 0
     private var currencyStoreWriteVersion = 0
     private var themeStoreWriteVersion = 0
@@ -464,12 +440,6 @@ class SettingsViewModel(
         }
     }
 
-    /**
-     * Loads the quota windows valid for [selection]. The lookup may return after the user (or an
-     * external rebind) already moved the binding elsewhere — a late result must not apply the old
-     * account's windows nor persist them, so both the apply and the auto-persist re-check the
-     * binding and simply drop stale results.
-     */
     private suspend fun loadAndApplyWindowChoices(selection: SettingsNotificationAccountSelection?) {
         val providerId = selection?.providerId
         val localAccountId = selection?.localAccountId
@@ -502,8 +472,6 @@ class SettingsViewModel(
         val finalWindowId = resolvedWindowId
         if (needsPersist && finalWindowId != null) {
             persistNotificationPreferences { stored ->
-                // Re-check the binding inside the write transform: it may have changed (again)
-                // between the UI check and this persist.
                 val bound = stored.persistentNotificationAccount
                 val stillBound = when {
                     selection == null -> bound == null
@@ -654,7 +622,6 @@ class SettingsViewModel(
                             ),
                         )
                     }
-                    // Load window choices for the resolved account selection.
                     val resolvedAccountSelection = _uiState.value.persistentNotification.accountSelection
                     loadAndApplyWindowChoices(resolvedAccountSelection)
                 }
@@ -1020,16 +987,10 @@ class SettingsViewModel(
 
     private fun normalizedBalanceThresholds(caution: Double, warning: Double): Pair<Double, Double> {
         val safeCaution = caution.coerceIn(BALANCE_MIN, BALANCE_MAX)
-        // Warning (urgent) must stay at or below caution.
         val safeWarning = warning.coerceIn(BALANCE_MIN, safeCaution)
         return safeCaution to safeWarning
     }
 
-    /**
-     * [releasesLocalEdit] must be true exactly for writes that incremented
-     * [notificationPreferenceWritesInFlight] at the call site — internal follow-up writes (like
-     * the window re-resolution persist) must not consume a user edit's guard slot.
-     */
     private suspend fun persistNotificationPreferences(
         releasesLocalEdit: Boolean = false,
         transform: (NotificationPreferences) -> NotificationPreferences,

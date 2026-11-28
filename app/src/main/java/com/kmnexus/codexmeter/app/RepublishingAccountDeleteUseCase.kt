@@ -29,7 +29,6 @@ internal class RepublishingAccountDeleteUseCase(
         } catch (exception: CancellationException) {
             throw exception
         } catch (_: Exception) {
-            // Account deletion is durable; notification and widget state will catch up on the next refresh.
         }
     }
 }

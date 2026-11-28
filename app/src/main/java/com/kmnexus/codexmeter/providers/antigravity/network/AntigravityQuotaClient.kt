@@ -10,12 +10,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * One per-model quota entry resolved by the client (from `:fetchAvailableModels`, optionally merged
- * with `:retrieveUserQuota` buckets). `label` is the display name served by the endpoint, falling
- * back to the raw model id; `remainingFraction` is 0–1, null meaning fully used; `resetTime` is the
- * raw ISO-8601 string as reported.
- */
 data class AntigravityModelQuota(
     val modelId: String,
     val label: String,
@@ -23,23 +17,6 @@ data class AntigravityModelQuota(
     val resetTime: String?,
 )
 
-/**
- * Fetches Antigravity quota from Google's Cloud Code PA endpoints, mirroring CodexBar's
- * `AntigravityRemoteUsageFetcher.fetch()` orchestration:
- *
- * 1. `:loadCodeAssist` resolves the tier and, through `:onboardUser` plus a bounded re-query loop,
- *    the `cloudaicompanionProject` that scopes every quota request. Without a project the requests
- *    degrade to an empty body (the pre-T-504 behavior).
- * 2. The primary data source is `:retrieveUserQuotaSummary` on daily-cloudcode-pa, whose grouped
- *    buckets carry the 5-hour / weekly windows. A summary without known quota — request, HTTP or
- *    decode failure alike — silently falls back to per-model instead of failing.
- * 3. The per-model path uses `:fetchAvailableModels`; a suspiciously all-full placeholder result is
- *    verified against `:retrieveUserQuota` and merged with its buckets.
- *
- * All requests are POST JSON with a `Bearer` token and the Hub client-family user agent, which the
- * quota endpoints require. Any endpoint answering 401/403 maps to [QuotaError.AuthRequired]
- * immediately; other failures on the per-model path keep the `antigravity_*` digests.
- */
 class AntigravityQuotaClient(
     private val httpClient: ProviderHttpClient,
     private val baseUrl: String = DEFAULT_BASE_URL,
@@ -93,7 +70,6 @@ class AntigravityQuotaClient(
         return fetchPerModelQuota(project, tier, headers)
     }
 
-    /** Onboards the account if needed, then polls loadCodeAssist for the project, bounded. */
     private suspend fun resolveProject(
         codeAssist: CodeAssistResponse?,
         headers: Map<String, String>,
@@ -158,8 +134,6 @@ class AntigravityQuotaClient(
             return Result.Success(tier = tier, summary = null, models = models)
         }
 
-        // An all-full result is indistinguishable from the placeholder served to unknown projects,
-        // so verify it against the per-model quota endpoint and merge the two views.
         val allFull = models.all { (it.remainingFraction ?: 0.0) >= ALL_FULL_PLACEHOLDER_FRACTION }
         if (!allFull) {
             return Result.Success(tier = tier, summary = null, models = models)
@@ -214,7 +188,6 @@ class AntigravityQuotaClient(
         return merged
     }
 
-    /** First default tier with an id, then any tier with an id, then paid/current tier ids. */
     private fun pickOnboardTier(codeAssist: CodeAssistResponse?): String? {
         if (codeAssist == null) return null
         return codeAssist.allowedTiers.firstOrNull { it.isDefault == true && !it.id.isNullOrBlank() }?.id

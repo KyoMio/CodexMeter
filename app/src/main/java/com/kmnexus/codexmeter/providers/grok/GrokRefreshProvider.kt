@@ -25,13 +25,6 @@ class GrokRefreshProvider(
     private val billingFetcher: GrokBillingFetcher,
     private val clock: Clock = Clock.systemUTC(),
 ) : RefreshProvider {
-    /**
-     * Rotates the OAuth token only when the stored access token is spent, then fetches billing
-     * (mirrors CodexRefreshProvider). xAI rotates the refresh token on every grant, so a rotation
-     * whose result never reaches disk would strand the app with a retired token — the rotated
-     * session is written back before billing runs, and any failure path leaves the stored
-     * envelope untouched to preserve the last known good state.
-     */
     override suspend fun refresh(
         account: ProviderAccount,
         trigger: RefreshTrigger,
@@ -69,8 +62,6 @@ class GrokRefreshProvider(
         authError: QuotaError,
     ): ProviderRefreshResult {
         val rotated = when (val rotation = rotateToken(session, envelope, account)) {
-            // Report why the replacement failed rather than the 401: a network failure here is
-            // retryable and must not be mistaken for a dead credential.
             is TokenRotation.Failed -> return ProviderRefreshResult.Failure(rotation.error)
             is TokenRotation.Rotated -> rotation.session
         }
@@ -116,7 +107,6 @@ class GrokRefreshProvider(
             )
         }
 
-    /** True when the access token is expired, inside the skew, or of unknown age (legacy sessions). */
     private fun GrokSessionPayload.accessTokenIsSpent(now: Instant): Boolean =
         tokenExpiresAtEpochSeconds?.let { it <= now.epochSecond + EXPIRY_SKEW_SECONDS } ?: true
 
@@ -181,8 +171,6 @@ class GrokRefreshProvider(
 
     private companion object {
         val GROK_PROVIDER_ID = ProviderId("grok")
-
-        /** Matches the Codex provider: refresh a minute before the token dies. */
         const val EXPIRY_SKEW_SECONDS = 60L
     }
 }

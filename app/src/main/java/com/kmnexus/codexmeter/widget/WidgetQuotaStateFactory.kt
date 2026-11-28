@@ -12,7 +12,6 @@ import com.kmnexus.codexmeter.providers.ProviderRegistry
 class WidgetQuotaStateFactory(
     private val providerDisplayName: String = UNCONFIGURED_HEADER,
 ) {
-    /** 微件未选账号时的引导态。 */
     fun unconfigured(hasAccounts: Boolean): WidgetQuotaState =
         WidgetQuotaState(
             status = WidgetQuotaStatus.NoAccount,
@@ -21,9 +20,6 @@ class WidgetQuotaStateFactory(
             localAccountId = null,
             accountName = null,
             tone = WidgetQuotaTone.Neutral,
-            // Tapping an unconfigured widget opens the app's Home tab (where the no-account state already
-            // surfaces an add-account entry). It must not deep-link to the retired provider-selection
-            // screen; the no-accounts hint still tells the user to add an account in-app first.
             clickTarget = WidgetClickTarget.Home,
             fields = emptyList(),
             isUnconfigured = true,
@@ -110,9 +106,6 @@ class WidgetQuotaStateFactory(
 
     private fun QuotaWindow.percentTone(notificationPreferences: NotificationPreferences): WidgetQuotaTone {
         if (displayKind == QuotaWindowDisplayKind.Balance) {
-            // Mirror Home's balance bands, in the converted display currency (the repository converts
-            // before mapping fields). Exhausted (<= 0) shares Danger with the warning band, matching
-            // the quota path above where both severe bands read the same label.
             val amount = balanceAmount?.toDoubleOrNull()
             return when {
                 !availability.isPresentable || amount == null -> WidgetQuotaTone.Neutral
@@ -135,15 +128,10 @@ class WidgetQuotaStateFactory(
     }
 
     private companion object {
-        // Header shown on the unconfigured/no-account widget: app branding, not a single provider,
-        // since CodexMeter now supports multiple AI providers.
         const val UNCONFIGURED_HEADER = "CodexMeter"
     }
 }
 
-// A Depleted window the user selected must still render (e.g. a 5h quota at 0%): the config
-// screen keeps such windows selectable via the same predicate, so widget setup and rendering
-// never disagree when a window has no displayable percent or balance amount.
 internal fun QuotaWindow.isWidgetDisplayable(): Boolean =
     hasDisplayableValue() &&
         (displayKind == QuotaWindowDisplayKind.Balance || displayPercent != null)

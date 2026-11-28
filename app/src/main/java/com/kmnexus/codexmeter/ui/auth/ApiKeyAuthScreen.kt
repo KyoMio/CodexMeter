@@ -49,7 +49,6 @@ import com.kmnexus.codexmeter.ui.theme.CodexMeterShapes
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
 import kotlinx.coroutines.launch
 
-/** A region option for API-key providers whose balance/usage API differs by platform (z.ai, MiniMax). */
 data class ApiKeyAuthRegion(
     val label: String,
     val apiBaseUrl: String,

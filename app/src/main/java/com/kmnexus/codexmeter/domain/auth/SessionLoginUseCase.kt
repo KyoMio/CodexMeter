@@ -20,25 +20,6 @@ import com.kmnexus.codexmeter.providers.ValidatedSessionImport
 import java.time.Clock
 import java.util.UUID
 
-/**
- * Validates a credential through the provider's usage API, then persists the resulting
- * account + first snapshot atomically.
- *
- * CM-10 R4 ordering protocol — same-account deletion vs late-arriving login writes:
- * the importer VALIDATES and encrypts the session envelope outside any lock but never writes it
- * (see [ValidatedSessionImport]). The commit is one critical section inside the shared
- * notification-target boundary — the same boundary [com.kmnexus.codexmeter.data.repository.AccountDeletionRepository]
- * serializes the destructive delete core through:
- *   1. re-check (inside the lock, atomic against deletion): for re-login the original row must
- *      still exist; a row deleted mid-validation means the late result is DISCARDED and NOTHING
- *      is written — resurrecting a deleted account row (or its credential file) is a real
- *      persistence corruption, not just a wrong notification.
- *   2. writes in order: credential envelope file → current-selection write (only when it moves) →
- *      Room row + snapshot transaction.
- *   3. compensation runs INSIDE the same critical section and reverses only this operation's own
- *      writes (previous states captured inside the lock). Because deletion is serialized through
- *      the same boundary, compensation can never overwrite a committed deletion.
- */
 class SessionLoginUseCase(
     private val importRouter: SessionImportRouter,
     private val database: CodexMeterDatabase,
@@ -81,12 +62,6 @@ class SessionLoginUseCase(
         importRouter.importOAuthPkce(code, verifier, redirectUri, account)
     }
 
-    /**
-     * Re-authenticates an EXISTING account: validates the freshly captured credential, then overwrites
-     * that account's session in place — same [localAccountId], display name and creation time — instead
-     * of creating a duplicate. Non-Codex providers carry no account identity, so the new credential is
-     * trusted to belong to the same account; the caller decides which account to re-auth.
-     */
     suspend fun reloginApiKey(
         localAccountId: LocalAccountId,
         apiKey: String,
@@ -117,12 +92,10 @@ class SessionLoginUseCase(
     ): Result<ProviderAccount> {
         val existing = accountDao.getById(localAccountId.value)?.toDomain()
             ?: return Result.failure(IllegalStateException("Account not found for re-login: ${localAccountId.value}"))
-        // Reuse identity/display name; clearing NeedsReauth is the whole point of re-login.
         val account = existing.copy(status = AccountStatus.Active, updatedAt = clock.instant())
         val importResult = importFn(account)
         val result: Result<ProviderAccount>
         if (importResult.isFailure) {
-            // Validation failed before any envelope write, so the old session stays intact.
             result = Result.failure(importResult.exceptionOrNull() ?: RuntimeException("Unknown import error"))
         } else {
             val validated = importResult.getOrThrow()
@@ -132,7 +105,6 @@ class SessionLoginUseCase(
                     val stillAlive = accountDao.getById(localAccountId.value)
                         ?.takeIf { !it.status.equals(AccountStatus.Deleted.name, ignoreCase = true) }
                     if (stillAlive == null) {
-                        // The delete won the race while the credential validated. Discard without writing.
                         Result.failure(
                             IllegalStateException(
                                 "Re-login discarded: account ${localAccountId.value} " +
@@ -189,10 +161,6 @@ class SessionLoginUseCase(
         stateGuard.beginEdit()
         try {
             return notificationTargetBoundary.serialize {
-                // A fresh UUID row can never be "resurrecting" — it never existed. There is no
-                // liveness re-check here because there is no prior account to delete; the whole
-                // commit still runs inside the boundary so a same-time deletion of ANOTHER
-                // account (which may move the fallback selection) cannot interleave mid-commit.
                 val selectionNeedsWrite = currentAccountStore.currentAccountSelection() == null
                 commitWithCompensation(
                     envelope = envelope,
@@ -218,16 +186,6 @@ class SessionLoginUseCase(
         }
     }
 
-    /**
-     * Commits one login write inside the boundary (the caller must already be serialized):
-     * envelope file first, then the optional selection write, then Room rows. On failure,
-     * reverses only the writes this operation owns, using previous states captured inside the
-     * lock — compensation can never overwrite a deletion because deletion serializes through
-     * the same boundary.
-     *
-     * The envelope write is skipped when no [SecureSessionStore] is wired (tests), matching the
-     * pre-R4 behavior of importers owning persistence.
-     */
     private suspend fun commitWithCompensation(
         envelope: ProviderSessionEnvelope,
         writeRows: suspend () -> Unit,
@@ -274,10 +232,6 @@ class SessionLoginUseCase(
         }
     }
 
-    /**
-     * API-key / cookie providers carry no account identity, so we auto-number duplicates:
-     * "DeepSeek", "DeepSeek #2", … A user-supplied [label] always wins when present.
-     */
     private suspend fun resolveDisplayName(
         providerId: ProviderId,
         providerDisplayName: String,

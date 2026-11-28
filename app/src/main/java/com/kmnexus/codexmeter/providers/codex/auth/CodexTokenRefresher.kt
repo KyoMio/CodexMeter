@@ -103,8 +103,6 @@ class CodexTokenRefresher(
                     accountEmail = existingSession.accountEmail
                         ?: CodexJwtClaims.email(refreshedIdToken),
                     lastRefresh = now,
-                    // Knowing when this token dies is what lets the provider stop rotating the
-                    // refresh token on every poll; a response without expires_in keeps it unknown.
                     tokenExpiresAtEpochSeconds = response.expiresInSeconds
                         ?.takeIf { it > 0 }
                         ?.let { now.epochSecond + it },

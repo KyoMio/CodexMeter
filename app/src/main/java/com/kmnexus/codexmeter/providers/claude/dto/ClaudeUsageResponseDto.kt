@@ -2,10 +2,6 @@ package com.kmnexus.codexmeter.providers.claude.dto
 
 import kotlinx.serialization.Serializable
 
-/**
- * Claude OAuth usage response (`/api/oauth/usage`), mirroring CodexBar's `OAuthUsageResponse`. Each
- * window reports a `utilization` percentage (0–100) and an ISO-8601 `resets_at`.
- */
 @Serializable
 data class ClaudeUsageResponseDto(
     val five_hour: Window? = null,
@@ -20,10 +16,6 @@ data class ClaudeUsageResponseDto(
         val resets_at: String? = null,
     )
 
-    /**
-     * Pay-as-you-go spend beyond the subscription, mirroring CodexBar's `OAuthExtraUsage`. Amounts
-     * are in cents; `utilization` is a 0–100 percent of the monthly cap.
-     */
     @Serializable
     data class ExtraUsage(
         val is_enabled: Boolean? = null,

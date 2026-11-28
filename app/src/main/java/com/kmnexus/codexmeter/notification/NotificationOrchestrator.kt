@@ -105,10 +105,6 @@ class NotificationOrchestrator {
             ongoing = true,
         )
 
-    /**
-     * "<provider>·<account>" so the persistent notification names which connected account it tracks
-     * (the quota figure now lives in the body). Falls back to a generic title when no account is set.
-     */
     private fun identityTitle(state: CurrentQuotaState, @StringRes fallbackResId: Int): NotificationText {
         val account = state.account ?: return NotificationText(resourceId = fallbackResId)
         return NotificationText(
@@ -120,7 +116,6 @@ class NotificationOrchestrator {
         )
     }
 
-    /** Body pairs the remaining-quota figure (when known) with the freshness/status clause. */
     private fun statusBody(state: CurrentQuotaState): NotificationText {
         val statusText = NotificationText(statusBodyResource(state.status))
         val quota = quotaText(state) ?: return statusText

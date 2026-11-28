@@ -30,7 +30,6 @@ internal class RepublishingQuotaHistoryClearUseCase(
         } catch (exception: CancellationException) {
             throw exception
         } catch (_: Exception) {
-            // Data deletion is durable; presentation refresh can recover on the next state update.
         }
         return result
     }

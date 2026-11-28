@@ -60,21 +60,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Auth UI for non-Codex providers that require a browser-based login.
- *
- * - [Cookie] hosts an embedded WebView and auto-captures the target session cookie once login
- *   completes (Kimi, Cursor).
- * - [OAuthIntercept] hosts an embedded WebView and intercepts the OAuth redirect to extract `code`
- *   without ever surfacing the callback URL (Claude, Antigravity). Denials / state mismatches /
- *   load failures surface as messages; the manual `code#state` paste block below the WebView is a
- *   per-provider opt-in last-resort channel ([WebViewAuthConfig.OAuthIntercept.manualPasteEnabled]).
- * - [OAuthLoopback] opens an external browser (Google blocks OAuth inside WebViews) and captures the
- *   `code` via a single-use [LoopbackCallbackServer] (Antigravity).
- *
- * The authorization `code` / cookie is handed to [onCredentialExtracted]; the callback URL and raw
- * credential are never displayed.
- */
 sealed interface WebViewAuthConfig {
     val providerId: ProviderId
 
@@ -90,19 +75,10 @@ sealed interface WebViewAuthConfig {
         val cookieDomain: String,
         val targetCookieNames: List<String>,
         val regions: List<LoginRegion> = emptyList(),
-        /**
-         * When false, the target cookie is captured only when the user taps "Done" — for sites that
-         * set a guest/anonymous value of the cookie before login (e.g. Kimi), so auto-capture won't
-         * submit a pre-login token and fail with 401.
-         */
         val autoCapture: Boolean = true,
-        /** Explicit trusted paths for cookies not visible at the domain root. */
         val cookiePaths: List<String> = emptyList(),
-        /** Optional web-session JWT source, read only on explicit confirmation at cookieDomain. */
         val localStorageTokenKey: String? = null,
-        /** Optional JS run on every page load — e.g. to open a provider's login modal automatically. */
         val injectOnLoadJs: String? = null,
-        /** Optional one-time tip dialog shown when the screen opens (string resource id). */
         val tipResId: Int? = null,
     ) : WebViewAuthConfig
 
@@ -111,16 +87,8 @@ sealed interface WebViewAuthConfig {
         val authorizationUrl: String,
         val redirectUriPrefix: String,
         val expectedState: String,
-        // Anthropic validates `state` in the token exchange, so pass the captured callback as
-        // `code#state` (Claude). Google (Antigravity) needs only the bare code.
         val appendStateToCode: Boolean = false,
-        /**
-         * Shows the manual `code#state` paste fallback below the WebView. Only meaningful when the
-         * provider console renders the grant as copyable text (Claude `code=true`); Google's
-         * loopback redirect lands on a dead port with nothing to copy, so Antigravity keeps it off.
-         */
         val manualPasteEnabled: Boolean = false,
-        /** Optional one-time tip dialog shown when the screen opens (string resource id). */
         val tipResId: Int? = null,
     ) : WebViewAuthConfig
 
@@ -146,7 +114,6 @@ fun WebViewAuthScreen(
     val verificationFailed = stringResource(R.string.auth_verification_failed)
     val scope = rememberCoroutineScope()
 
-    // Single-shot guard so cookie/redirect callbacks fire the import exactly once.
     var consumed by remember { mutableStateOf(false) }
 
     fun submit(credential: String, redirectUri: String?) {
@@ -173,9 +140,6 @@ fun WebViewAuthScreen(
         is WebViewAuthConfig.OAuthLoopback -> null
     }
     var showTip by remember(config) { mutableStateOf(tipResId != null) }
-    // WebView control actions live in the top bar as compact icons, set once the WebView exists.
-    // reload: re-open the OAuth page without clearing cookies (Claude). clear: wipe the session and
-    // restart. confirm: capture the cookie on demand (Kimi/Cursor).
     var webViewReload by remember(config) { mutableStateOf<(() -> Unit)?>(null) }
     var clearSession by remember(config) { mutableStateOf<(() -> Unit)?>(null) }
     var confirmLogin by remember(config) { mutableStateOf<(() -> Unit)?>(null) }
@@ -252,8 +216,6 @@ fun WebViewAuthScreen(
     }
 
     if (showTip && tipResId != null) {
-        // The tip references the top-bar action, which is now an icon; render that icon inline where
-        // the string's "%1$s" placeholder sits so the text matches what the user actually taps.
         val tipIconResId = when (config) {
             is WebViewAuthConfig.Cookie -> R.drawable.ic_action_done
             is WebViewAuthConfig.OAuthIntercept -> R.drawable.ic_action_refresh
@@ -272,7 +234,6 @@ fun WebViewAuthScreen(
     }
 }
 
-/** Tip body that swaps the string's "%1$s" placeholder for the inline top-bar action icon. */
 @Composable
 private fun AuthTipText(raw: String, iconResId: Int?) {
     if (iconResId == null) {
@@ -300,7 +261,6 @@ private fun AuthTipText(raw: String, iconResId: Int?) {
     Text(text = annotated, inlineContent = inlineContent)
 }
 
-/** Compact icon action for the auth top bar (reload / clear session / confirm login). */
 @Composable
 private fun AuthActionIcon(iconResId: Int, contentDescriptionResId: Int, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
@@ -335,9 +295,6 @@ private fun CookieAuthBody(
         onDispose { webViewRef = null }
     }
 
-    // Publish the top-bar actions; re-published when the active region (and thus login URL / cookie
-    // domain) changes. `webViewRef` is read lazily inside the clear lambda so it picks up the WebView
-    // once the factory has created it.
     LaunchedEffect(loginUrl, cookieDomain) {
         onClearAction {
             val cm = CookieManager.getInstance()
@@ -365,7 +322,6 @@ private fun CookieAuthBody(
             ) {
                 val origin = org.json.JSONObject.quote("https://$cookieDomain")
                 val key = org.json.JSONObject.quote(storageKey)
-                // Check inside JS too: navigation may occur between the native check and evaluation.
                 view.evaluateJavascript(
                     """(() => { try {
                         if (location.origin !== $origin) return null;
@@ -375,7 +331,6 @@ private fun CookieAuthBody(
                     if (webViewRef !== view || !BrowserSessionToken.isTrustedUrl(view.url, cookieDomain)) {
                         onError(noSession)
                     } else {
-                        // Prefer the live web token over a potentially stale anonymous cookie.
                         val token = BrowserSessionToken.fromJavascript(result)
                         if (token != null) onCredential(token, null) else captureCookie()
                     }
@@ -425,8 +380,6 @@ private fun CookieAuthBody(
                         WebView(ctx).apply {
                             configureAuthWebView(this, useSoftwareLayer = true)
                             webViewClient = CookieCaptureClient(
-                                // Null capture URL = manual-only (user taps "Done"); avoids submitting
-                                // a pre-login guest cookie.
                                 cookieUrl = if (config.autoCapture) "https://$cookieDomain" else null,
                                 targetCookieNames = config.targetCookieNames,
                                 onLoadJs = config.injectOnLoadJs,
@@ -472,9 +425,6 @@ private fun OAuthInterceptBody(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     WebView(ctx).apply {
-                        // Hardware layer (the default) here: forcing a software layer makes Google's
-                        // tall sign-in page (Antigravity) render vertically compressed with dead space
-                        // below the fold. The cookie pages still use the software workaround.
                         configureAuthWebView(this, useSoftwareLayer = false)
                         webViewClient = RedirectInterceptClient(
                             redirectUriPrefix = config.redirectUriPrefix,
@@ -493,9 +443,6 @@ private fun OAuthInterceptBody(
                 Column(modifier = Modifier.align(Alignment.BottomStart)) { ErrorLine(it) }
             }
         }
-        // Manual fallback for pages the embedded WebView can't finish: the provider console renders
-        // the grant as copyable `code#state` text (Claude `code=true`), so the same submit chain is
-        // reachable without the WebView round-trip. Gated by manualPasteEnabled (Claude only).
         if (config.manualPasteEnabled) {
             Text(
                 text = stringResource(R.string.auth_manual_paste_hint),
@@ -621,17 +568,7 @@ private fun ErrorLine(message: String) {
     )
 }
 
-/**
- * Anti-detection configuration shared by the embedded auth WebViews (Cursor/Kimi cookie capture,
- * Claude OAuth intercept). Android's default WebView user-agent carries a `; wv` token and a
- * `Version/x.y` marker that Google's sign-in ("disallowed_useragent") and Cloudflare's managed
- * challenge use to reject embedded browsers. Presenting as plain Chrome — while keeping the device's
- * real Chrome version — plus enabling storage/cookies lets those checks pass. This is standard
- * compatibility configuration, not credential or detection tampering.
- */
 private fun configureAuthWebView(webView: WebView, useSoftwareLayer: Boolean) {
-    // WRAP_CONTENT under AndroidView can make Chromium resolve CSS vh/dvh to 0.
-    // Kimi's height:100dvh page then collapses even though the native view has height.
     webView.layoutParams = android.view.ViewGroup.LayoutParams(
         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
@@ -639,16 +576,10 @@ private fun configureAuthWebView(webView: WebView, useSoftwareLayer: Boolean) {
     val cookieManager = CookieManager.getInstance()
     cookieManager.setAcceptCookie(true)
     cookieManager.setAcceptThirdPartyCookies(webView, true)
-    // Some login pages (e.g. Google sign-in) need a chrome client to render / drive JS dialogs.
     webView.webChromeClient = WebChromeClient()
-    // Cookie-capture pages (Kimi/Cursor) can paint blank on a hardware layer in a Compose
-    // AndroidView, so they render on a software layer. The OAuth pages keep the hardware layer:
-    // forcing software there compresses Google's tall sign-in page vertically.
     if (useSoftwareLayer) {
         webView.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
     }
-    // Claude's OAuth consent disables "Authorize" while document.hasFocus() is false; an embedded
-    // WebView in a Compose AndroidView doesn't always grab window focus, leaving the button dead.
     webView.isFocusable = true
     webView.isFocusableInTouchMode = true
     webView.settings.apply {
@@ -659,8 +590,6 @@ private fun configureAuthWebView(webView: WebView, useSoftwareLayer: Boolean) {
         useWideViewPort = true
         loadWithOverviewMode = true
         mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-        // Present as Chrome (drop the WebView "wv"/"Version" tokens) so Google sign-in and Cloudflare
-        // accept the client. (Confirmed not the cause of Kimi's blank render.)
         userAgentString = userAgentString
             .replace("; wv", "")
             .replace(Regex("Version/\\d+\\.\\d+ "), "")
@@ -683,7 +612,6 @@ private class CookieCaptureClient(
     }
 
     private fun tryExtract() {
-        // cookieUrl == null means manual-only capture (the user taps "Done").
         val target = cookieUrl ?: return
         val value = readTargetCookie(target, targetCookieNames) ?: return
         CookieManager.getInstance().flush()
@@ -691,7 +619,6 @@ private class CookieCaptureClient(
     }
 }
 
-/** Reads the first non-empty target cookie value for [cookieUrl] from the shared cookie store. */
 private fun readTargetCookie(cookieUrl: String, targetCookieNames: List<String>): String? {
     val raw = CookieManager.getInstance().getCookie(cookieUrl) ?: return null
     val cookies = raw.split(";").mapNotNull { part ->
@@ -702,12 +629,9 @@ private fun readTargetCookie(cookieUrl: String, targetCookieNames: List<String>)
     return targetCookieNames.firstNotNullOfOrNull { cookies[it]?.takeIf { v -> v.isNotEmpty() } }
 }
 
-/** Outcome of classifying an OAuth callback URL against the expected redirect prefix and state. */
 sealed interface OAuthCallbackDecision {
-    /** Valid grant; [credential] is ready for the import chain (already `code#state` when needed). */
     data class Capture(val credential: String) : OAuthCallbackDecision
 
-    /** The provider reported an authorization error, with its public [errorCode] if any. */
     data class Denied(val errorCode: String?) : OAuthCallbackDecision
 
     data object StateMismatch : OAuthCallbackDecision
@@ -715,11 +639,6 @@ sealed interface OAuthCallbackDecision {
     data object NotCallback : OAuthCallbackDecision
 }
 
-/**
- * Structured failures of the OAuth intercept flow, mapped to localized copy at the screen level.
- * Only provider-published error codes / load descriptions may be shown — never URLs, codes, states
- * or cookies.
- */
 sealed interface AuthFlowFailure {
     data class Denied(val errorCode: String?) : AuthFlowFailure
 
@@ -730,11 +649,6 @@ sealed interface AuthFlowFailure {
     data object ManualCodeInvalid : AuthFlowFailure
 }
 
-/**
- * Classifies an OAuth redirect/callback URL. Precedence: an `error` parameter always denies (even
- * alongside a matching code+state); then a non-empty `code` with the exact expected `state`
- * captures; anything else on the callback path is a stale or foreign grant.
- */
 internal fun evaluateOAuthCallback(
     url: String,
     redirectUriPrefix: String,
@@ -752,14 +666,8 @@ internal fun evaluateOAuthCallback(
     return OAuthCallbackDecision.Capture(if (appendStateToCode) "$code#$state" else code)
 }
 
-// Invisible characters clipboard apps can insert around copied text (zero-width space / ZWNJ / ZWJ / BOM).
 private val MANUAL_CODE_ZERO_WIDTH_CHARS = charArrayOf('\u200B', '\u200C', '\u200D', '\uFEFF')
 
-/**
- * Cleans a hand-pasted `code#state` grant: drops zero-width characters and surrounding whitespace,
- * then requires exactly one `#` whose suffix equals [expectedState] and a non-empty code. Returns
- * the cleaned `code#state`, or null when the input is not a valid grant.
- */
 internal fun parseManualAuthCode(input: String, expectedState: String): String? {
     val cleaned = input.filter { it !in MANUAL_CODE_ZERO_WIDTH_CHARS }.trim()
     val parts = cleaned.split('#')
@@ -769,7 +677,6 @@ internal fun parseManualAuthCode(input: String, expectedState: String): String? 
     return cleaned
 }
 
-/** First-value query parameter map, percent-decoded (mirrors `Uri.getQueryParameter` semantics). */
 private fun callbackQueryParams(url: String): Map<String, String> {
     val query = url.substringAfter('?', "")
     if (query.isEmpty()) return emptyMap()
@@ -809,7 +716,6 @@ private class RedirectInterceptClient(
             }
             is OAuthCallbackDecision.Denied -> {
                 reportFailure(AuthFlowFailure.Denied(decision.errorCode))
-                // Let the provider's own error page render instead of swallowing the navigation.
                 false
             }
             OAuthCallbackDecision.StateMismatch -> {
@@ -819,9 +725,7 @@ private class RedirectInterceptClient(
         }
     }
 
-    // Server-side 302 redirects to the callback URI aren't always routed through
-    // shouldOverrideUrlLoading, so also catch them here. Only a capture stops the load; failures
-    // are reported but the navigation proceeds.
+    // Server-side 302 redirects may skip shouldOverrideUrlLoading; also catch them here.
     override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
         val decision =
             evaluateOAuthCallback(
@@ -831,8 +735,6 @@ private class RedirectInterceptClient(
                 appendStateToCode,
             )
         when (decision) {
-            // A fresh non-callback navigation (reload / clear-and-restart) re-arms capture so the
-            // user can sign in again after a failure or a failed verification.
             is OAuthCallbackDecision.NotCallback -> handled = false
             is OAuthCallbackDecision.Capture -> if (!handled) {
                 handled = true
@@ -844,14 +746,10 @@ private class RedirectInterceptClient(
         }
     }
 
-    // Give the loaded page window focus so consent screens that gate their primary button on
-    // document.hasFocus() (Claude's "Authorize") enable without a manual tap.
     override fun onPageFinished(view: WebView?, url: String?) {
         view?.requestFocus()
     }
 
-    // Surface main-frame load failures (blocked network, protocol errors, …) instead of leaving a
-    // silent blank page; subresource errors are ignored.
     override fun onReceivedError(view: WebView?, request: WebResourceRequest, error: WebResourceError) {
         if (!request.isForMainFrame) return
         val description = error.description?.toString()?.takeIf { it.isNotBlank() }
@@ -859,7 +757,6 @@ private class RedirectInterceptClient(
         reportFailure(AuthFlowFailure.PageLoadFailed(description))
     }
 
-    // After a capture the verification overlay owns the UI; later reports would only overwrite it.
     private fun reportFailure(failure: AuthFlowFailure) {
         if (!handled) onFailure(failure)
     }

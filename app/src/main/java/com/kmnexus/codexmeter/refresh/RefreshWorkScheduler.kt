@@ -30,10 +30,7 @@ class RefreshWorkScheduler(
         return plan
     }
 
-    /**
-     * Reschedule the periodic refresh to [intervalMinutes], or cancel it entirely when the user picks
-     * "Manual" (<= 0). WorkManager floors periodic work at 15 minutes, so shorter values are clamped.
-     */
+    // WorkManager floors periodic work at 15 minutes.
     fun applyIntervalMinutes(intervalMinutes: Int) {
         if (intervalMinutes <= 0) {
             enqueuer.cancel(UNIQUE_PERIODIC_WORK_NAME)

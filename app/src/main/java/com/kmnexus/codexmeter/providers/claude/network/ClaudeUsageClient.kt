@@ -9,7 +9,6 @@ import kotlinx.serialization.json.Json
 
 class ClaudeUsageClient(private val httpClient: ProviderHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
-    // CodexBar's Claude OAuth usage endpoint; requires the oauth beta header + Claude Code UA.
     private val url = "https://api.anthropic.com/api/oauth/usage"
 
     suspend fun fetchUsage(accessToken: String): Result {

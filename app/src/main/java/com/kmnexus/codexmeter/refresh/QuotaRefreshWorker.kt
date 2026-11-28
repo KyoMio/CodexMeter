@@ -76,9 +76,6 @@ class MultiAccountRefreshRunner(
     ): List<RefreshResult> = coroutineScope {
         runCatching { exchangeRateRefresher.refreshExchangeRates() }
         val semaphore = Semaphore(parallelism)
-        // The caller decides which accounts are eligible: activeAccounts for background refresh, or
-        // manuallyRefreshableAccounts for a manual retry that may include NeedsReauth. The runner
-        // refreshes exactly what it is handed and does not re-filter by status.
         accounts
             .map { account ->
                 async {
@@ -91,8 +88,6 @@ class MultiAccountRefreshRunner(
     }
 
     companion object {
-        // Refresh up to 4 accounts at once (bounded concurrency) so a multi-provider setup completes
-        // a periodic cycle quickly without hammering every provider endpoint simultaneously.
         const val DEFAULT_PARALLELISM = 4
     }
 }

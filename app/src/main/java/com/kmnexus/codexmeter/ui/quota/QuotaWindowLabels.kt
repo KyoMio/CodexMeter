@@ -3,21 +3,12 @@ package com.kmnexus.codexmeter.ui.quota
 import androidx.annotation.StringRes
 import com.kmnexus.codexmeter.R
 
-/**
- * Maps a provider's `QuotaWindow.windowId` to a localized display label, so Home/Account/Widget
- * never surface raw mapper keys like `zai_5h_window`. Unknown ids fall back to a generic label.
- */
-/**
- * Formats a balance amount with a currency symbol (¥ / $) consistently across Home, Account and the
- * widget. Unknown currencies keep their ISO code as a prefix. Returns null for a blank amount.
- */
 fun formatProviderBalance(amount: String?, currency: String?): String? {
     if (amount.isNullOrBlank()) return null
     val symbol = currencySymbol(currency)
     return "$symbol$amount"
 }
 
-/** Symbol for an ISO currency code, matching formatProviderBalance's mapping. */
 fun currencySymbol(currency: String?): String = when (currency?.uppercase()) {
     "CNY", "RMB" -> "¥"
     "USD" -> "$"
@@ -28,14 +19,6 @@ fun currencySymbol(currency: String?): String = when (currency?.uppercase()) {
     else -> "$currency "
 }
 
-/**
- * Codex names its windows by position: the usage API exposes
- * `primary_window` / `secondary_window`, so the mapper can only guess `five_hour` / `weekly` from
- * the slot an entry arrived in. That guess broke when Codex dropped the 5-hour window and its
- * `primary_window` started carrying the weekly quota. For these two ids the window duration the
- * provider reports is the truth. Kimi is handled separately below; other providers' named windows
- * keep winning — Claude's 7-day Opus and Sonnet windows share a duration but must stay distinguishable.
- */
 private val POSITIONAL_WINDOW_IDS = setOf("five_hour", "weekly")
 
 private const val FIVE_HOUR_SECONDS = 5 * 60 * 60
@@ -44,20 +27,14 @@ private const val WEEK_SECONDS = 7 * DAY_SECONDS
 
 @StringRes
 fun quotaWindowLabelRes(windowId: String, limitWindowSeconds: Int? = null): Int {
-    // Older Kimi snapshots persisted a fabricated 7-day duration. Do not trust it or the legacy ID.
     if (windowId == "kimi_weekly_window") return R.string.window_label_cycle
     if (windowId == "kimi_rate_window") {
         return limitWindowSeconds?.let(::windowDurationLabelRes) ?: R.string.window_label_cycle
     }
-    // Kimi Code's count-fallback window only has the duration the API reported in `limits[0]`;
-    // same policy as the cookie provider's rate window above.
     if (windowId == "kimi_code_rate") {
         return limitWindowSeconds?.let(::windowDurationLabelRes) ?: R.string.window_label_cycle
     }
     if (windowId in POSITIONAL_WINDOW_IDS) {
-        // A duration we cannot name (or a missing window that reports none) is still better served by
-        // the neutral label than by a positional guess that would state a window length the provider
-        // never reported — and could collide with the sibling slot's real label.
         return limitWindowSeconds?.let(::windowDurationLabelRes) ?: R.string.window_label_generic
     }
     return providerNamedLabelRes(windowId)
@@ -93,8 +70,6 @@ private fun providerNamedLabelRes(windowId: String): Int = when (windowId) {
     "antigravity_overview_window" -> R.string.window_label_overview
     "antigravity_gemini_window" -> R.string.window_label_family_gemini
     "antigravity_claude_gpt_window" -> R.string.window_label_family_claude_gpt
-    // Summary-endpoint windows: one id per family × lane. The cycle lane keeps its own family
-    // label (T-506) so no Antigravity window falls back to the bare generic.
     "antigravity_gemini_5h_window" -> R.string.window_label_family_gemini_5h
     "antigravity_gemini_weekly_window" -> R.string.window_label_family_gemini_weekly
     "antigravity_gemini_cycle_window" -> R.string.window_label_family_gemini_cycle

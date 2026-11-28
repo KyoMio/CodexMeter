@@ -7,11 +7,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/**
- * Fetches public FX rates from open.er-api.com (no API key, USD-based, no attribution required).
- * INVARIANT: this is the app's only non-provider network call; it transmits no account/quota/PII —
- * only a base-currency GET.
- */
+/** Public unauthenticated USD FX feed (open.er-api.com); only non-provider network call, sends no PII/account data. */
 class ExchangeRateClient(
     private val httpClient: ProviderHttpClient,
     private val endpoint: String = DEFAULT_ENDPOINT,

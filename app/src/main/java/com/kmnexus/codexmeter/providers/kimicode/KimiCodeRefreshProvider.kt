@@ -15,10 +15,6 @@ import com.kmnexus.codexmeter.refresh.RefreshProvider
 import java.time.Clock
 import kotlinx.serialization.json.Json
 
-/**
- * Refreshes a Kimi Code account by decrypting its stored API-key payload and fetching usage from
- * the region base URL captured at import. Failures keep the last known good snapshot intact.
- */
 class KimiCodeRefreshProvider(
     private val client: KimiCodeUsageClient,
     private val sessionStore: SecureSessionStore,

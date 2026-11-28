@@ -43,7 +43,6 @@ import com.kmnexus.codexmeter.ui.theme.CodexMeterTypography
 @Composable
 internal fun HomeQuotaCards(quotaCards: List<HomeQuotaCardUi>) {
     if (quotaCards.isEmpty()) return
-    // Two cards per row by default; an odd trailing card stretches to a full row.
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md),
@@ -91,7 +90,7 @@ private fun QuotaCard(
             QuotaWindowDisplayKind.Percent -> PercentQuotaCard(card)
             QuotaWindowDisplayKind.Balance -> BalanceQuotaCard(card)
             QuotaWindowDisplayKind.UsageCount -> UsageCountQuotaCard(card)
-            QuotaWindowDisplayKind.MultiModelFraction -> PercentQuotaCard(card) // fallback to percent rendering
+            QuotaWindowDisplayKind.MultiModelFraction -> PercentQuotaCard(card)
         }
     }
 }
@@ -219,7 +218,7 @@ private fun BalanceQuotaCard(card: HomeQuotaCardUi) {
 @Composable
 private fun UsageCountQuotaCard(card: HomeQuotaCardUi) {
     val tone = card.tone
-    val percent = card.percent // derived from usedPercent
+    val percent = card.percent
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md),

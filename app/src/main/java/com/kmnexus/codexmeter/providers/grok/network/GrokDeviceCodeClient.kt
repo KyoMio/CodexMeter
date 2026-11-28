@@ -63,11 +63,6 @@ class GrokDeviceCodeClient(
         }
     }
 
-    /**
-     * RFC 8628 token polling loop. The device code itself is the deadline: once expires_in elapses
-     * without a token the attempt is [Result.Expired]. The deadline is checked against an injected
-     * [clock] (never a withTimeout task, so structured cancellation is the only way to stop early).
-     */
     suspend fun awaitAuthorization(
         challenge: GrokDeviceCodeChallenge,
         tokenEndpointUrl: String,
@@ -127,7 +122,6 @@ class GrokDeviceCodeClient(
                 )
             }
 
-            // Never sleep past the deadline: wake up at the expiry boundary at the latest.
             val remainingMillis = deadlineMillis - clock.millis()
             if (remainingMillis <= 0) {
                 return Result.Expired
@@ -163,7 +157,6 @@ class GrokDeviceCodeClient(
             USER_AGENT_HEADER to userAgent,
         )
 
-    /** The verification page must stay on xAI hosts so a hostile discovery cannot redirect the user. */
     private fun trustedVerificationUri(candidate: String): String? {
         val candidateUrl = candidate.toHttpUrlOrNull() ?: return null
         if (candidateUrl.scheme != HTTPS_SCHEME) return null
@@ -226,14 +219,12 @@ class GrokDeviceCodeClient(
                 ?: return Result.Failure(
                     QuotaError.AuthRequired(
                         httpStatus = null,
-                        // RFC 8628 requires a refresh_token; absence means the scope was denied.
                         diagnosticsDigest = "grok_refresh_token_missing",
                     ),
                 )
             val idToken = response.idToken?.takeIf { it.isNotBlank() }
             val expiresAtEpochSeconds = response.expiresInSeconds.positiveLongOrNull()
                 ?.let { clock.instant().epochSecond + it }
-                // Never use the id_token exp here: it reflects the OIDC session, not the access token.
                 ?: GrokJwtClaims.expirationEpochSeconds(accessToken)
 
             Result.Success(
@@ -286,8 +277,6 @@ class GrokDeviceCodeClient(
         class Success<out T>(
             val value: T,
         ) : Result<T> {
-            // Redact unconditionally: today's payloads override toString, but a future non-redacting
-            // wrapper type must not start leaking token material through this default.
             override fun toString(): String = "Success(value=[REDACTED])"
         }
 
@@ -328,8 +317,6 @@ class GrokDeviceCodeClient(
         private const val DEFAULT_INTERVAL_SECONDS = 5
         private const val DEFAULT_EXPIRES_IN_SECONDS = 300
         private val SUCCESS_STATUS_RANGE = 200..299
-        // Live xAI serves the device verification page on accounts.x.ai even though the OAuth
-        // issuer and endpoints live on auth.x.ai — both are first-party and must stay trusted.
         private val TRUSTED_VERIFICATION_HOSTS = setOf(
             GrokOAuthConfig.ISSUER_URL.toHttpUrl().host,
             "accounts.x.ai",

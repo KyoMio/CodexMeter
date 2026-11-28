@@ -8,7 +8,6 @@ import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.model.QuotaWindowId
 import com.kmnexus.codexmeter.domain.quota.QuotaWindowAvailability
 
-/** A selectable notification window identified by its stable windowId. */
 data class NotificationWindowChoice(
     val windowId: QuotaWindowId,
     val limitWindowSeconds: Int? = null,
@@ -42,7 +41,6 @@ class DefaultNotificationWindowChoicesLoader(
             localAccountId = resolvedLocal.value,
         )?.toDomain() ?: return emptyList()
         return snapshot.windows
-            // A slot the provider never sent has nothing to notify about; hide it like Home does.
             .filterNot { it.availability == QuotaWindowAvailability.Missing }
             .map { NotificationWindowChoice(it.windowId, it.limitWindowSeconds) }
     }

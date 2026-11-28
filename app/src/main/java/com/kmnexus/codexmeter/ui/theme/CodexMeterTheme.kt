@@ -224,7 +224,7 @@ private fun lightScheme(p: CodexMeterColorPalette) = lightColorScheme(
 
 private fun darkScheme(p: CodexMeterColorPalette) = darkColorScheme(
     primary = p.accent,
-    onPrimary = Color(0xFF08121F), // dark ink reads on the bright accent
+    onPrimary = Color(0xFF08121F),
     primaryContainer = p.accentSoft,
     onPrimaryContainer = p.accent,
     secondary = p.secondary,

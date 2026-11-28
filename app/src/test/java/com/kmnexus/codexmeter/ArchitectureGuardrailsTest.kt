@@ -22,7 +22,7 @@ class ArchitectureGuardrailsTest {
     private val moduleDir: File = run {
         // Gradle unit tests run with the module dir as the working directory;
         // tolerate being launched from the repo root as well.
-        val cwd = File(System.getProperty("user.dir")).canonicalFile
+        val cwd = File(System.getProperty("user.dir") ?: ".").canonicalFile
         if (File(cwd, "src/main/java").isDirectory) cwd else File(cwd, "app").canonicalFile
     }
 
@@ -411,6 +411,71 @@ class ArchitectureGuardrailsTest {
 
     // endregion
 
+    // region CM-8 no new TODO/HACK/workaround/临时 excuse comments
+
+    @Test
+    fun `no new TODO HACK workaround or temporary excuse comments in main sources`() {
+        val grandfatheredCommentCounts: Map<String, Int> = emptyMap()
+        val countsByFile = linkedMapOf<String, List<ExcuseCommentMatch>>()
+
+        kotlinFilesUnder(mainSourceRoot).forEach { file ->
+            val rel = file.relativeTo(moduleDir).toString()
+            val matches = ExcuseCommentScanner.findMatches(file.readText())
+            if (matches.isNotEmpty()) countsByFile[rel] = matches
+        }
+
+        val violations = mutableListOf<String>()
+        countsByFile.forEach { (rel, matches) ->
+            val allowed = grandfatheredCommentCounts[rel] ?: 0
+            if (matches.size > allowed) {
+                violations += "$rel has ${matches.size} excuse comment(s) (allowed $allowed):"
+                matches.forEach { m -> violations += "    line ${m.line}: ${m.snippet}" }
+            }
+        }
+        grandfatheredCommentCounts.forEach { (rel, allowed) ->
+            val actual = countsByFile[rel]?.size ?: 0
+            if (actual < allowed) {
+                violations += "$rel now has $actual excuse comment(s) (< allowed $allowed) — shrink the baseline."
+            }
+        }
+
+        assertTrue(
+            buildString {
+                appendLine("New TODO/FIXME/HACK/workaround/临时 excuse comments are banned in app/src/main/java.")
+                appendLine("Violations:")
+                violations.forEach { appendLine("  - $it") }
+                appendLine()
+                appendLine("Fix: fix the root cause instead of writing an excuse, move genuine external")
+                appendLine("platform constraints to docs/adr/, or track unresolved work outside source comments.")
+            },
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun `excuse comment scanner detects line and block comments and ignores string literals`() {
+        val sample = """
+            val okUrl = "https://example.com/TODO"
+            val okRaw = ${"\"\"\""}
+                // HACK inside raw string literal
+                /* workaround inside raw string */
+            ${"\"\"\""}
+            val code = 1 // TODO(dev): inline excuse
+            /* HACK: block excuse */
+            /* outer /* nested workaround */ still comment */
+            // 临时绕过方案
+        """.trimIndent()
+
+        val matches = ExcuseCommentScanner.findMatches(sample)
+        assertTrue(
+            "Expected 4 matches, got ${matches.map { "${it.line}:${it.snippet}" }}",
+            matches.size == 4 &&
+                matches.map { it.line } == listOf(6, 7, 8, 9),
+        )
+    }
+
+    // endregion
+
     /**
      * Extracts every `Log.x(...)` / `println(...)` statement (parenthesis- and string-literal-aware)
      * and reports the ones whose content mentions a credential field.
@@ -494,4 +559,140 @@ class ArchitectureGuardrailsTest {
     }
 
     // endregion
+}
+
+private data class ExcuseCommentMatch(val line: Int, val snippet: String)
+
+private object ExcuseCommentScanner {
+    private val excusePattern = Regex(
+        "(?:\\b(?:TODO|FIXME|HACK|XXX|WORKAROUND)\\b|\\bwork\\s+around\\b|临时|暂时|绕过|权宜|先这样|以后再|后续再)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun findMatches(source: String): List<ExcuseCommentMatch> {
+        val matches = mutableListOf<ExcuseCommentMatch>()
+        extractCommentLines(source).forEach { (lineNumber, commentLine) ->
+            if (excusePattern.containsMatchIn(commentLine)) {
+                matches += ExcuseCommentMatch(lineNumber, commentLine.trim())
+            }
+        }
+        return matches
+    }
+
+    private fun extractCommentLines(source: String): List<Pair<Int, String>> {
+        val state = ScanState()
+        while (state.index < source.length) {
+            stepScanner(source, state)
+        }
+        state.flush()
+        return state.results
+    }
+
+    private fun stepScanner(source: String, state: ScanState) {
+        when {
+            state.inLineComment -> stepLineComment(source, state)
+            state.blockDepth > 0 -> stepBlockComment(source, state)
+            source.startsWith("//", state.index) -> startLineComment(state)
+            source.startsWith("/*", state.index) -> startBlockComment(state)
+            else -> stepCodeOrLiteral(source, state)
+        }
+    }
+
+    private fun stepLineComment(source: String, state: ScanState) {
+        val ch = source[state.index]
+        if (ch == '\n') {
+            state.flush()
+            state.inLineComment = false
+            state.line++
+        } else {
+            state.current.append(ch)
+        }
+        state.index++
+    }
+
+    private fun stepBlockComment(source: String, state: ScanState) {
+        if (source.startsWith("/*", state.index)) {
+            state.blockDepth++
+            state.current.append("/*")
+            state.index += 2
+        } else if (source.startsWith("*/", state.index)) {
+            state.blockDepth--
+            state.current.append("*/")
+            state.index += 2
+            if (state.blockDepth == 0) state.flush()
+        } else if (source[state.index] == '\n') {
+            state.flush()
+            state.line++
+            state.commentStartLine = state.line
+            state.index++
+        } else {
+            state.current.append(source[state.index])
+            state.index++
+        }
+    }
+
+    private fun startLineComment(state: ScanState) {
+        state.inLineComment = true
+        state.commentStartLine = state.line
+        state.current.append("//")
+        state.index += 2
+    }
+
+    private fun startBlockComment(state: ScanState) {
+        state.blockDepth = 1
+        state.commentStartLine = state.line
+        state.current.append("/*")
+        state.index += 2
+    }
+
+    private fun stepCodeOrLiteral(source: String, state: ScanState) {
+        val litEnd = skipStringOrCharLiteral(source, state.index)
+        if (litEnd > state.index) {
+            state.line += source.substring(state.index, litEnd).count { it == '\n' }
+            state.index = litEnd
+            return
+        }
+        if (source[state.index] == '\n') state.line++
+        state.index++
+    }
+
+    private class ScanState {
+        val results = mutableListOf<Pair<Int, String>>()
+        val current = StringBuilder()
+        var line = 1
+        var commentStartLine = 1
+        var blockDepth = 0
+        var inLineComment = false
+        var index = 0
+
+        fun flush() {
+            if (current.isNotEmpty()) {
+                results += commentStartLine to current.toString()
+                current.setLength(0)
+            }
+        }
+    }
+
+    private fun skipStringOrCharLiteral(text: String, start: Int): Int {
+        if (text.startsWith("\"\"\"", start)) {
+            val close = text.indexOf("\"\"\"", start + TRIPLE_QUOTE_LEN)
+            return if (close == -1) text.length else close + TRIPLE_QUOTE_LEN
+        }
+        val quote = text[start]
+        var end = start
+        if (quote == '"' || quote == '\'') {
+            var i = start + 1
+            while (i < text.length && end == start) {
+                when (text[i]) {
+                    '\\' -> i += 2
+                    quote -> end = i + 1
+                    else -> i++
+                }
+            }
+            if (end == start) end = text.length
+        }
+        return end
+    }
+
+    private const val TRIPLE_QUOTE_LEN = 3
 }

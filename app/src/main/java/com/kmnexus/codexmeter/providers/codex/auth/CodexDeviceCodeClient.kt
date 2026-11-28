@@ -117,9 +117,6 @@ class CodexDeviceCodeClient(
                     cloudflareBlockedError(diagnosticsDigest = "codex_device_authorization_blocked"),
                 )
             }
-            // 显式语义（CM-8 钉死）：普通 403/404（无 cf 质询特征）保持 Pending——
-            // 部分服务端部署以 403/404 承载 authorization_pending。这是有文档依据的
-            // 兼容行为，不是静默兜底：任何 cf 质询特征都在上面被终结。
             return Result.Pending
         }
 
@@ -251,25 +248,11 @@ class CodexDeviceCodeClient(
             false
         }
 
-    /**
-     * Cloudflare in front of auth.openai.com serves HTML challenge pages to non-browser clients
-     * instead of the OAuth JSON. Without a browser there is no way to obtain clearance, so a
-     * challenge must fail fast with a visible message rather than poll silently until expiry.
-     * Pending responses are JSON and never contain these markers.
-     */
     private fun isCloudflareChallengeBody(body: String): Boolean {
         val loweredBody = body.lowercase()
         return CLOUDFLARE_CHALLENGE_MARKERS.any { marker -> marker in loweredBody }
     }
 
-    /**
-     * CM-8: Cloudflare signals an active challenge with the `cf-mitigated` response header even
-     * when the body carries none of the HTML markers (e.g. empty-body managed challenges). Such a
-     * response must terminate the flow — treating it as authorization_pending polls silently
-     * until device-code expiry (up to 15 minutes). Header names are case-insensitive per HTTP;
-     * [com.kmnexus.codexmeter.core.network.ProviderHttpResponse] already lower-cases them.
-     * Detection is status-code agnostic: the challenge platform may answer with 403 or 503.
-     */
     private fun hasCloudflareMitigatedHeader(headers: Map<String, String>): Boolean =
         headers.containsKey(CF_MITIGATED_HEADER)
 

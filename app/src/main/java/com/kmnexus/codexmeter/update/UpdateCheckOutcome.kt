@@ -31,8 +31,6 @@ enum class UpdateCheckOutcome {
                     deps.updatePreferenceStore.setAvailableUpdate(null)
                     Success
                 }
-                // Do not clear a previously-found update here: NoRelease can be a transient API blip and
-                // NoApkAsset still leaves a valid older downloadable build — only a definitive UpToDate clears.
                 AppUpdateCheckResult.NoRelease,
                 AppUpdateCheckResult.NoApkAsset,
                 -> Success

@@ -167,7 +167,6 @@ class CodexMeterApp :
     val initialThemeMode: ThemeMode
         get() = appContainer.initialThemeMode
 
-    /** Debug-only seam handoff; consumed solely by fixture tooling in the debug source set. */
     internal val debugFixtureBridge: com.kmnexus.codexmeter.app.DebugFixtureBridge?
         get() = appContainer.debugFixtureBridge
 
@@ -177,7 +176,6 @@ class CodexMeterApp :
         appContainer.startupMaintenance.start(applicationScope)
         val scheduler = RefreshWorkScheduler.from(this)
         registerRefreshWork(scheduler)
-        // Re-apply the user's configured cadence (15/30 min, or Manual = cancel) once prefs are read.
         applicationScope.launch {
             val minutes = runCatching {
                 appContainer.notificationPreferences.notificationPreferences().backgroundRefreshIntervalMinutes

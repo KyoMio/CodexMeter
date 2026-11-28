@@ -160,8 +160,6 @@ class AndroidNotificationRenderer(
     }
 }
 
-// Format args may themselves be NotificationText (e.g. status body = "<quota> · <status>"), so
-// resolve them recursively before handing plain strings to getString.
 private fun NotificationText.resolve(context: Context): String =
     context.getString(
         resourceId,

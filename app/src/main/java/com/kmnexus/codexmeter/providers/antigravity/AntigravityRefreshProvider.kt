@@ -50,7 +50,6 @@ class AntigravityRefreshProvider(
             )
         }
 
-        // Refresh the Google access token before it expires rather than forcing a re-login.
         val nowEpoch = clock.instant().epochSecond
         val expired = session.tokenExpiresAtEpochSeconds?.let { it <= nowEpoch + EXPIRY_SKEW_SECONDS } ?: false
         if (expired) {
@@ -88,7 +87,6 @@ class AntigravityRefreshProvider(
             is AntigravityQuotaClient.Result.Success ->
                 ProviderRefreshResult.Success(
                     if (result.summary != null) {
-                        // Primary path: the grouped summary endpoint carries the 5h/weekly lanes.
                         AntigravityQuotaMapper.mapSummary(
                             dto = result.summary,
                             tier = result.tier,
@@ -98,7 +96,6 @@ class AntigravityRefreshProvider(
                             source = trigger.toSnapshotSource(),
                         )
                     } else {
-                        // Fallback: per-model fractions from fetchAvailableModels (+ retrieveUserQuota).
                         AntigravityQuotaMapper.map(
                             tier = result.tier,
                             models = result.models,

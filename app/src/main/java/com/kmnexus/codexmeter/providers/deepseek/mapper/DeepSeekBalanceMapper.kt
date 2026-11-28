@@ -21,9 +21,6 @@ object DeepSeekBalanceMapper {
         fetchedAt: Instant,
         source: QuotaSnapshotSource,
     ): QuotaSnapshot {
-        // A successful balance fetch always yields a balance window. Even when balance_infos is empty
-        // (fresh / zero-balance account) we surface a zero window so the imported account never reads
-        // as "No quota yet" on Home.
         val balanceInfo = dto.balance_infos.firstOrNull()
         val window = QuotaWindow(
             windowId = QuotaWindowId("balance"),

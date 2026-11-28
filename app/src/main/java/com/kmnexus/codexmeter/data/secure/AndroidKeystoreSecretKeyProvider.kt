@@ -6,12 +6,6 @@ import java.security.KeyStore
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
-/**
- * Supplies an AES-256 [SecretKey] held in the Android Keystore, creating it on first use.
- *
- * Used by [AesGcmPayloadCipher] in production so provider credentials are encrypted with a
- * hardware-backed key that never leaves the Keystore.
- */
 class AndroidKeystoreSecretKeyProvider(
     private val keyAlias: String = DEFAULT_KEY_ALIAS,
 ) : () -> SecretKey {

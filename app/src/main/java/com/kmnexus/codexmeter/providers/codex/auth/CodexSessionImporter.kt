@@ -25,22 +25,12 @@ class CodexSessionImporter(
     private val defaultDisplayName: String,
     private val clock: Clock,
 ) : SessionImporter {
-    /**
-     * Validates a freshly exchanged OAuth session through the official usage endpoint before
-     * anything is persisted. Device-code login commits only this prepared, sanitized model.
-     */
     suspend fun prepareDeviceCodeSession(payload: CodexSessionPayload): PrepareResult =
         prepareSessionPayload(
             payload = payload,
             source = QuotaSnapshotSource.DeviceCodeLogin,
         )
 
-    /**
-     * Commits a validated import. [allowNewRow] carries the re-login intent through to
-     * persistence: re-login targets an existing account, so when its row was deleted while the
-     * credential validated the late result must be discarded — never recreated as a new row.
-     * Explicit new-account imports (including mismatch-confirmed additions) pass true.
-     */
     suspend fun commitPreparedDeviceCodeSession(
         preparedImport: PreparedImport,
         allowNewRow: Boolean = true,
@@ -160,17 +150,6 @@ class CodexSessionImporter(
         }
 
     fun interface ImportPersistence {
-        /**
-         * Saves a validated import atomically and returns the actual committed records.
-         * Implementations that reconcile an existing provider account must canonicalize
-         * every local-account-derived field, including snapshot IDs.
-         *
-         * [allowNewRow] = false carries re-login intent: only an in-place update of the still
-         * alive matched row is permitted; anything else discards the late result.
-         * [expectedLocalAccountId] binds the re-login to the original account generation: a
-         * matched row with a different local id is a re-added replacement, not the original
-         * account, and the late result must be discarded rather than overwrite it.
-         */
         suspend fun save(
             account: ProviderAccount,
             sessionEnvelope: ProviderSessionEnvelope,
@@ -191,7 +170,6 @@ class CodexSessionImporter(
         val displayNameSuggestion: String,
         val sessionEnvelope: ProviderSessionEnvelope,
         val snapshot: QuotaSnapshot,
-        /** Re-login generation binding, injected by the login use case after prepare. */
         val expectedLocalAccountId: LocalAccountId? = null,
     )
 

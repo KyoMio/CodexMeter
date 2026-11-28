@@ -16,7 +16,6 @@ import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 
-/** Provider-account identity decoded from the id_token (fallback access_token) JWT claims. */
 data class GrokLoginIdentity(
     val accountId: String?,
     val email: String?,
@@ -30,12 +29,6 @@ data class GrokLoginIdentity(
             ")"
 }
 
-/**
- * Two-phase device-code session import mirroring CodexSessionImporter: `prepareDeviceCodeSession`
- * only holds the freshly polled OAuth session (token + identity), and
- * `commitPreparedDeviceCodeSession` validates it through the official billing endpoint before
- * anything is encrypted or persisted. A billing failure leaves the store untouched.
- */
 class GrokSessionImporter(
     private val billingClient: BillingClient,
     private val importPersistence: ImportPersistence,
@@ -45,7 +38,6 @@ class GrokSessionImporter(
     private val clock: Clock,
 ) : SessionImporter {
 
-    /** Caches the candidate session derived from a device-code token; no I/O happens here. */
     suspend fun prepareDeviceCodeSession(
         oauthToken: GrokOAuthToken,
         identity: GrokLoginIdentity,
@@ -64,15 +56,6 @@ class GrokSessionImporter(
             ),
         )
 
-    /**
-     * Validates the prepared session against the billing endpoint, then persists account, envelope
-     * and first snapshot atomically. Nothing is written when validation or persistence fails.
-     */
-    /**
-     * [allowNewRow] carries the re-login intent through to persistence, mirroring the Codex path:
-     * re-login targets an existing account, so when its row was deleted while the credential
-     * validated the late result must be discarded — never recreated as a new row.
-     */
     suspend fun commitPreparedDeviceCodeSession(
         preparedImport: PreparedImport,
         allowNewRow: Boolean = true,
@@ -168,11 +151,6 @@ class GrokSessionImporter(
     }
 
     fun interface ImportPersistence {
-        /**
-         * Saves a validated import atomically and returns the actual committed records.
-         * Implementations that reconcile an existing provider account must canonicalize
-         * every local-account-derived field, including snapshot IDs.
-         */
         suspend fun save(
             account: ProviderAccount,
             sessionEnvelope: ProviderSessionEnvelope,
@@ -209,7 +187,6 @@ class GrokSessionImporter(
 
     data class PreparedImport(
         val session: GrokSessionPayload,
-        /** Re-login generation binding, injected by the login controller after prepare. */
         val expectedLocalAccountId: LocalAccountId? = null,
     ) {
         override fun toString(): String = "PreparedImport(session=[REDACTED])"

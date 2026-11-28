@@ -7,14 +7,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Single-use loopback HTTP server for OAuth redirects that cannot be intercepted inside a WebView
- * (Google blocks OAuth in embedded WebViews, so Antigravity must use an external browser that
- * redirects to `http://127.0.0.1:{port}/callback`).
- *
- * Security: binds to `127.0.0.1` only (never `0.0.0.0`), uses an ephemeral port, validates the
- * OAuth `state`, serves exactly one request and then closes. Lifecycle is owned by the OAuth screen.
- */
+// Google blocks OAuth in embedded WebViews, requiring an external-browser loopback redirect.
 class LoopbackCallbackServer(
     private val expectedState: String,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -33,10 +26,6 @@ class LoopbackCallbackServer(
         }
     }
 
-    /**
-     * Suspends until the single OAuth callback arrives, returning the authorization code on success.
-     * Always closes the server before returning.
-     */
     suspend fun awaitCode(): Result<String> = withContext(ioDispatcher) {
         val socket = serverSocket
             ?: return@withContext Result.failure(IllegalStateException("Loopback server not started"))
@@ -88,7 +77,6 @@ class LoopbackCallbackServer(
     }
 
     private companion object {
-        /** Parses `GET /callback?code=...&state=... HTTP/1.1` into decoded query params. */
         fun parseQuery(requestLine: String): Map<String, String> {
             val path = requestLine.split(" ").getOrNull(1) ?: return emptyMap()
             val query = path.substringAfter('?', "")

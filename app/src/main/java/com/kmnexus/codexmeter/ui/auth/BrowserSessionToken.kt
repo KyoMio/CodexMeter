@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
-/** Syntax/expiry screening only; the provider API must authenticate before anything is saved. */
 internal object BrowserSessionToken {
     fun isTrustedUrl(url: String?, host: String): Boolean = runCatching {
         val uri = URI(url ?: return false)

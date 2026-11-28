@@ -46,7 +46,6 @@ val DarkCodexMeterColors = CodexMeterColorPalette(
 
 internal val LocalCodexMeterColors = staticCompositionLocalOf { LightCodexMeterColors }
 
-/** Same-name object + @Composable fun coexist (different namespaces), mirroring MaterialTheme. */
 object CodexMeterTheme {
     val colors: CodexMeterColorPalette
         @Composable @ReadOnlyComposable get() = LocalCodexMeterColors.current

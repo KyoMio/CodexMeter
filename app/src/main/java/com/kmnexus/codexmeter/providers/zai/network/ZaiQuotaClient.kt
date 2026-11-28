@@ -45,11 +45,6 @@ class ZaiQuotaClient(private val httpClient: ProviderHttpClient) {
         }
     }
 
-    /**
-     * Parses defensively from the JSON tree rather than a strict @Serializable schema: z.ai's field
-     * types vary by account/plan (numbers as strings, omitted fields, extra keys), so strict decoding
-     * threw `zai_decode_error`. Reading each field tolerantly never throws on a type mismatch.
-     */
     private fun decodeSuccess(body: String): Result {
         val root = try {
             json.parseToJsonElement(body) as? JsonObject
@@ -103,7 +98,6 @@ class ZaiQuotaClient(private val httpClient: ProviderHttpClient) {
     }
 
     companion object {
-        /** China platform (智谱 / bigmodel). International accounts must select api.z.ai. */
         const val DEFAULT_BASE_URL = "https://open.bigmodel.cn"
         private const val QUOTA_PATH = "/api/monitor/usage/quota/limit"
     }

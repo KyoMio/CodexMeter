@@ -19,12 +19,6 @@ import java.time.OffsetDateTime
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Maps the Kimi Code usage response into quota windows. Ratio pools win per slot (`limit_5h` /
- * `limit_7d`); the count-based `limits[0]` and top-level `usage` are only fallbacks for their slot
- * and are labeled by real duration / neutral "cycle" — never an inferred weekly or monthly period
- * (the Kimi Cookie provider's cycle-period lesson).
- */
 object KimiCodeUsageMapper {
     private const val WINDOW_5H = "kimi_code_5h"
     private const val WINDOW_7D = "kimi_code_7d"
@@ -35,10 +29,6 @@ object KimiCodeUsageMapper {
     private const val FIVE_HOUR_SECONDS = 5 * 3600
     private const val WEEK_SECONDS = 7 * 86400
 
-    /**
-     * Quota windows for a decoded response, without account identity. The usage client uses this to
-     * reject zero-window payloads before a snapshot is produced.
-     */
     fun buildWindows(dto: KimiCodeUsageResponseDto): List<QuotaWindow> = buildList {
         val ratioPool = dto.usages
         val fiveHour = ratioPool?.limit5h
@@ -61,14 +51,12 @@ object KimiCodeUsageMapper {
             add(ratioWindow(WINDOW_7D, weekly, WEEK_SECONDS, isPrimary = false))
         } else {
             dto.usage?.let { usage ->
-                // The top-level usage block has no verified window length; never infer one.
                 countWindow(usage, WINDOW_USAGE, limitWindowSeconds = null, isPrimary = false)?.let(::add)
             }
         }
 
         val monthly = ratioPool?.limitMonthTotal
         if (monthly?.usedRatio != null) {
-            // Month-total usage spans a calendar month, so no fixed duration is assumed.
             add(ratioWindow(WINDOW_MONTH_TOTAL, monthly, null, isPrimary = false))
         }
     }
@@ -148,7 +136,6 @@ object KimiCodeUsageMapper {
         )
     }
 
-    /** Count fields may arrive as JSON strings, ints or doubles; anything else is missing. */
     private fun countValue(value: JsonPrimitive?): Double? {
         if (value == null || value is JsonNull) return null
         return value.content.toDoubleOrNull()

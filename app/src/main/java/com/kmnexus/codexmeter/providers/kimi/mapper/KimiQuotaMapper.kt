@@ -14,11 +14,6 @@ import com.kmnexus.codexmeter.providers.kimi.dto.KimiQuotaResponseDto
 import java.time.Instant
 import java.time.OffsetDateTime
 
-/**
- * Maps the Kimi GetUsages coding scope into quota windows: the scope `detail` is the cycle quota
- * and the first `limits[].detail` is the short rate-limit window. Counts are strings and
- * `used` falls back to limit − remaining, matching CodexBar's `KimiUsageSnapshot.toUsageSnapshot`.
- */
 object KimiQuotaMapper {
     fun map(
         dto: KimiQuotaResponseDto,
@@ -30,7 +25,6 @@ object KimiQuotaMapper {
         val usage = dto.codingUsage()
             ?: return emptySnapshot(localAccountId, fetchedAt, source)
 
-        // Rate window first (primary), then the cycle quota. Only rate windows report a duration.
         val windows = buildList {
             usage.limits.firstOrNull()?.let { rate ->
                 rate.detail?.let { detail ->
@@ -50,9 +44,7 @@ object KimiQuotaMapper {
                 add(
                     detailToWindow(
                         detail = cycle,
-                        // Keep the historical ID for saved selections; it does not prove a period.
                         windowId = "kimi_weekly_window",
-                        // GetUsages has no verified cycle duration/start; resetTime alone is insufficient.
                         limitWindowSeconds = null,
                         isPrimary = false,
                         subLabel = null,
@@ -111,7 +103,6 @@ object KimiQuotaMapper {
             limitWindowSeconds = limitWindowSeconds,
             isPrimaryCandidate = isPrimary,
             availability = availability,
-            // Render as a remaining-percent bar (like Codex/Claude) rather than a raw count.
             displayKind = QuotaWindowDisplayKind.Percent,
             usedCount = used,
             limitCount = limit,

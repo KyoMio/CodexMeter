@@ -15,13 +15,6 @@ import com.kmnexus.codexmeter.providers.grok.dto.GrokBillingResponseDto
 import java.time.Instant
 import java.time.OffsetDateTime
 
-/**
- * Maps the grok billing projection into a single subscription-usage window plus credits, mirroring
- * Codex's weekly-window conventions: the window id "weekly" reuses the shared weekly label, the used
- * percent comes straight from `creditUsagePercent` (never estimated), and missing/broken fields
- * degrade to unavailable windows instead of throwing. Non-WEEKLY period types still map — the label
- * simply follows the period type.
- */
 object GrokMapper {
     fun map(
         dto: GrokBillingResponseDto,
@@ -54,8 +47,6 @@ object GrokMapper {
             ?.coerceIn(0.0, 100.0)
             ?.toInt()
         val resetAt = parseIso(end)
-        // A window is only presentable when the provider actually reported usage and reset time;
-        // anything absent reads as missing, a present-but-broken timestamp as decode failure.
         val resetDecodeFailed = !end.isNullOrBlank() && resetAt == null
         val mapped = usedPercent != null && !end.isNullOrBlank() && resetAt != null
         val availability = when {
@@ -76,7 +67,6 @@ object GrokMapper {
         )
     }
 
-    /** Only recognised period types earn a named label; anything else falls back to a generic id. */
     private fun windowIdFor(periodType: String?): String = when {
         periodType?.contains("MONTH", ignoreCase = true) == true -> MONTHLY_WINDOW_ID
         periodType?.contains("WEEK", ignoreCase = true) == true -> WEEKLY_WINDOW_ID

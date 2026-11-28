@@ -50,7 +50,6 @@ internal class WidgetQuotaStateRepository(
             providerId = account.providerId.value,
             localAccountId = account.localAccountId.value,
         )?.toDomain()
-        // primaryWindow 用于 CurrentQuotaState 内部计算；取第一个已选窗口或默认。
         val primaryWindowId = configuration.selectedWindowIds.firstOrNull()
             ?.let(::QuotaWindowId)
             ?: DEFAULT_WIDGET_PRIMARY_WINDOW_ID
@@ -61,7 +60,6 @@ internal class WidgetQuotaStateRepository(
             now = clock.instant(),
             primaryWindowId = primaryWindowId,
         )
-        // 与首页 / 通知路径一致：余额先按目标货币换算，工厂再与余额阈值比较并显示换算后的值。
         val currency = currencyPreferenceReader.currencyPreferences()
         val rates = exchangeRateReader.currentRates()
         val convertedState = currentQuotaState.let { state ->

@@ -41,7 +41,6 @@ import com.kmnexus.codexmeter.ui.quota.quotaWindowLabelRes
 import com.kmnexus.codexmeter.ui.theme.CodexMeterShapes
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
 
-/** 多选切换：按 available（天然顺序）重排，已满 WIDGET_MAX_FIELDS 时忽略新增。 */
 internal fun toggleWindowSelection(
     current: List<String>,
     windowId: String,
@@ -56,7 +55,6 @@ internal fun toggleWindowSelection(
     return available.filter { next.contains(it) }
 }
 
-/** 切换账号后，仅保留新账号可用的窗口，按 available 顺序。 */
 internal fun retainAvailableWindowIds(current: List<String>, available: List<String>): List<String> =
     available.filter { current.contains(it) }
 
@@ -66,12 +64,6 @@ internal data class WidgetWindowOption(
     val depleted: Boolean = false,
 )
 
-/**
- * Builds the quota-window checkbox options for one account. Depleted windows (remaining ≤ 0)
- * stay listed and selectable — a saved widget config that names one should not lose it — but
- * are flagged so the row can show an exhausted hint. Missing/unsupported windows are still
- * hidden; only states a real quota can report as a usable-or-empty window stay visible.
- */
 internal fun buildWidgetWindowOptions(windows: List<QuotaWindow>): List<WidgetWindowOption> =
     windows
         .filter { it.isWidgetDisplayable() }
@@ -103,7 +95,6 @@ internal data class WidgetConfigurationScreenState(
             WidgetConfigurationAccountSelection(selectedProviderId, selectedLocalAccountId)
         }
 
-    /** Quota windows offered for the selected account, falling back to Codex 5h/weekly. */
     val windowOptions: List<WidgetWindowOption>
         get() = selectedLocalAccountId
             ?.let { windowOptionsByAccount[it] }

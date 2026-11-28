@@ -108,11 +108,9 @@ internal fun CodexMeterWidgetContent(
     }
 }
 
-/** 取该尺寸要展示的字段（前 N 个）。 */
 private fun WidgetQuotaState.displayedFields(variant: WidgetLayoutVariant): List<WidgetField> =
     fields.take(variant.fieldCapacity)
 
-// ---------- 3×1：维持现状（光条 + 头部 + 单字段大百分比） ----------
 @Composable
 private fun ThreeByOneContent(context: Context, state: WidgetQuotaState) {
     val statusGlow = WidgetStatusGlowRenderer.render(context, state.tone)
@@ -154,7 +152,6 @@ private fun ThreeByOneContent(context: Context, state: WidgetQuotaState) {
     }
 }
 
-// ---------- 4×1：保持现状（头部行 + 两字段并排） ----------
 @Composable
 private fun FourByOneContent(context: Context, state: WidgetQuotaState) {
     val fields = state.displayedFields(WidgetLayoutVariant.FourByOne)
@@ -173,7 +170,6 @@ private fun FourByOneContent(context: Context, state: WidgetQuotaState) {
     }
 }
 
-// ---------- 3×2：左上头部 + 3 字段，轻分隔（短·低对比·内缩，向 4×1 语言靠拢） ----------
 @Composable
 private fun ThreeByTwoContent(context: Context, state: WidgetQuotaState) {
     val fields = state.displayedFields(WidgetLayoutVariant.ThreeByTwo)
@@ -198,13 +194,10 @@ private fun ThreeByTwoContent(context: Context, state: WidgetQuotaState) {
     }
 }
 
-// ---------- 4×2：整行头部 + 2×2 字段，轻分隔 ----------
 @Composable
 private fun FourByTwoContent(context: Context, state: WidgetQuotaState) {
     val fields = state.displayedFields(WidgetLayoutVariant.FourByTwo)
     Column(modifier = GlanceModifier.fillMaxSize()) {
-        // Grid uses a small outer inset to fill, but the header sits in the top rounded corners,
-        // so give it extra horizontal + top inset to keep account/status inside the card.
         WidgetHeaderRow(context, state, GlanceModifier.padding(horizontal = 8.dp).padding(top = 6.dp))
         Spacer(GlanceModifier.height(6.dp))
         Row(
@@ -227,7 +220,6 @@ private fun FourByTwoContent(context: Context, state: WidgetQuotaState) {
     }
 }
 
-/** Short, low-contrast vertical hairline between two columns — echoes the 4x1 divider. */
 @Composable
 private fun SoftColumnDivider() {
     Box(
@@ -235,7 +227,6 @@ private fun SoftColumnDivider() {
     ) {}
 }
 
-/** Inset, low-contrast horizontal hairline between two rows — suggests the split without boxing. */
 @Composable
 private fun SoftRowDivider() {
     Box(modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 28.dp)) {
@@ -252,7 +243,6 @@ private fun WidgetHeaderRow(
     modifier: GlanceModifier = GlanceModifier,
 ) {
     Row(
-        // Inset from the card's rounded corners so the account name / status don't hug the edge.
         modifier = modifier.fillMaxWidth().padding(horizontal = 6.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically,
     ) {
@@ -273,8 +263,6 @@ private fun WidgetHeaderRow(
 
 @Composable
 private fun QuadrantHeader(context: Context, state: WidgetQuotaState, modifier: GlanceModifier) {
-    // Centered to match the stacked field cells; account name stays single-line (ellipsized) so a
-    // long name can't wrap and shove the layout around.
     Box(
         modifier = modifier.fillMaxHeight().padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
@@ -298,10 +286,6 @@ private fun QuadrantHeader(context: Context, state: WidgetQuotaState, modifier: 
     }
 }
 
-/**
- * Grid field cell mirroring the 4x1 card: label/reset on the left, the big value pushed to the
- * right edge so the cell fills its width instead of leaving the right side empty.
- */
 @Composable
 private fun GridFieldCell(
     context: Context,
@@ -319,9 +303,6 @@ private fun GridFieldCell(
         return
     }
     if (stacked) {
-        // Narrow (3-col) cells: label / big value / reset stacked and centered, so the value
-        // fills the cell width instead of leaving the right side empty. Use the bare reset time
-        // (no "Reset" prefix) and minimal padding so the label/time aren't ellipsized.
         Box(
             modifier = modifier.fillMaxHeight().padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center,
@@ -358,7 +339,6 @@ private fun GridFieldCell(
                 style = TextStyle(color = WidgetMutedTextProvider, fontSize = 9.sp, fontWeight = FontWeight.Medium),
                 maxLines = 1,
             )
-            // Blank reset slot kept for height parity so big numbers line up across cells.
             Text(
                 text = field.resetLine(context).orEmpty(),
                 modifier = GlanceModifier.padding(top = 1.dp),
@@ -375,7 +355,6 @@ private fun GridFieldCell(
     }
 }
 
-/** 4×1 / 4×2 中一格：左标题/重置 + 右大数字；无字段则提示。 */
 @Composable
 private fun RowScope.FieldCellOrHint(context: Context, field: WidgetField?) {
     if (field == null) {
@@ -394,7 +373,6 @@ private fun RowScope.FieldCellOrHint(context: Context, field: WidgetField?) {
                 style = TextStyle(color = WidgetMutedTextProvider, fontSize = 9.sp, fontWeight = FontWeight.Medium),
                 maxLines = 1,
             )
-            // Blank reset slot kept for height parity so big numbers line up across cells.
             Text(
                 text = field.resetLine(context).orEmpty(),
                 modifier = GlanceModifier.padding(top = 1.dp),
@@ -476,8 +454,6 @@ private fun UnconfiguredWidgetContent(context: Context, state: WidgetQuotaState)
             style = TextStyle(color = WidgetMutedTextProvider, fontSize = 9.sp, fontWeight = FontWeight.Medium),
             maxLines = 1,
         )
-        // Always tell users the configure gesture. Keeps the same two-sub-line height budget as the old
-        // maxLines=2 hint (context line + this line), so it doesn't overflow short widgets.
         Text(
             text = context.getString(R.string.widget_long_press_to_configure),
             style = TextStyle(color = WidgetPercentMutedProvider, fontSize = 9.sp, fontWeight = FontWeight.Medium),
@@ -513,13 +489,11 @@ private fun WidgetField.valueText(context: Context): String =
 private fun WidgetField.resetLine(context: Context): String? =
     resetAt?.let { context.getString(R.string.widget_reset_at_compact_format, it.formatShortDateTime(context)) }
 
-/** Bare reset stamp (short date + time) without the "Reset" prefix — for the narrow header/grid cells. */
 private fun WidgetField.compactResetTime(context: Context): String? =
     resetAt?.formatShortDateTime(context)
 
 private fun WidgetQuotaState.headerStatusResetLine(context: Context, field: WidgetField?): String {
     val status = context.getString(statusLabelResId())
-    // Bare reset time (no "Reset" prefix) so the enlarged 3x1 secondary line stays on one line.
     val reset = field?.compactResetTime(context)
     return if (reset != null) context.getString(R.string.widget_provider_status_line_format, status, reset) else status
 }
@@ -539,9 +513,6 @@ private fun WidgetQuotaState.launchIntent(context: Context): Intent =
 internal fun WidgetQuotaState.statusLabelResId(): Int =
     when (status) {
         WidgetQuotaStatus.NoAccount -> R.string.widget_connect_codex
-        // Balance accounts follow the same tone-driven words as quota accounts; their tone comes
-        // from the balance thresholds (see WidgetQuotaStateFactory.percentTone), so a healthy
-        // balance reads Normal instead of the old permanent "unavailable".
         WidgetQuotaStatus.Fresh -> when (tone) {
             WidgetQuotaTone.Danger -> R.string.home_quota_status_warning
             WidgetQuotaTone.Warning -> R.string.home_quota_status_caution
@@ -555,7 +526,6 @@ internal fun WidgetQuotaState.statusLabelResId(): Int =
         WidgetQuotaStatus.NoData -> R.string.widget_status_no_data
     }
 
-// Status label accent per tone (day = readable-on-light, night = pastel-on-dark).
 internal fun WidgetQuotaTone.statusAccentProvider(): UnitColorProvider = when (this) {
     WidgetQuotaTone.Neutral -> ColorProvider(day = Color(0xFF0071E3), night = Color(0xFF86C5FF))
     WidgetQuotaTone.Success -> ColorProvider(day = Color(0xFF18A058), night = Color(0xFF5CF2A6))
@@ -563,7 +533,6 @@ internal fun WidgetQuotaTone.statusAccentProvider(): UnitColorProvider = when (t
     WidgetQuotaTone.Danger  -> ColorProvider(day = Color(0xFFDC2626), night = Color(0xFFFF6B7A))
 }
 
-// Big value color per tone: Neutral follows muted ink, Success follows ink, Warning/Danger keep hue.
 internal fun WidgetQuotaTone.percentProvider(): UnitColorProvider = when (this) {
     WidgetQuotaTone.Neutral -> WidgetPercentMutedProvider
     WidgetQuotaTone.Success -> WidgetTextProvider
@@ -579,7 +548,6 @@ internal fun WidgetQuotaTone.statusGlowColor(): Color =
         WidgetQuotaTone.Danger -> WIDGET_DANGER_GLOW
     }
 
-// Used by the left status bar glow renderer — always DARK-glass pastels regardless of widget appearance.
 internal fun WidgetQuotaTone.statusAccentArgb(): Int = when (this) {
     WidgetQuotaTone.Neutral -> 0xFF86C5FF.toInt()
     WidgetQuotaTone.Success -> 0xFF5CF2A6.toInt()
@@ -592,8 +560,6 @@ internal fun WidgetQuotaTone.statusGlowArgb(): Int =
 
 private fun Instant.formatShortDateTime(context: Context): String {
     val locale = context.resources.configuration.locales[0]
-    // Short month/day + time, without the year — a quota reset is always near-term, so the year is
-    // noise. getBestDateTimePattern keeps the date-field order and 12/24h hour cycle locale-correct.
     val pattern = DateFormat.getBestDateTimePattern(locale, "Mdjm")
     return DateTimeFormatter.ofPattern(pattern, locale)
         .withZone(ZoneId.systemDefault())
@@ -603,8 +569,6 @@ private fun Instant.formatShortDateTime(context: Context): String {
 private fun WidgetLayoutVariant.horizontalContentPadding() = when (this) {
     WidgetLayoutVariant.ThreeByOne -> 16.dp
     WidgetLayoutVariant.FourByOne -> 16.dp
-    // Grid variants: small outer inset (cells supply their own inner padding) so the
-    // 田字格 dividers reach close to the card edges and the grid fills the space.
     WidgetLayoutVariant.ThreeByTwo -> 6.dp
     WidgetLayoutVariant.FourByTwo -> 8.dp
 }
@@ -616,14 +580,11 @@ private fun WidgetLayoutVariant.verticalContentPadding() = when (this) {
     WidgetLayoutVariant.FourByTwo -> 8.dp
 }
 
-// Glow pastels for the left status bar bitmap renderer — theme-independent (tone only).
 private val WIDGET_ACCENT_GLOW = Color(0x3386C5FF)
 private val WIDGET_SUCCESS_GLOW = Color(0x335CF2A6)
 private val WIDGET_WARNING_GLOW = Color(0x33FFC85A)
 private val WIDGET_DANGER_GLOW = Color(0x33FF6B7A)
 
-// Day/night text + divider providers. Glance auto-swaps the matching value host-side on API 31+
-// (day = old LIGHT value, night = old DARK value), so the widget follows system night mode.
 private val WidgetTextProvider = ColorProvider(day = Color(0xFF151821), night = Color(0xFFFFFFFF))
 private val WidgetMutedTextProvider = ColorProvider(day = Color(0x8C151821), night = Color(0xE6FFFFFF))
 private val WidgetPercentMutedProvider = ColorProvider(day = Color(0x99151821), night = Color(0xCCFFFFFF))

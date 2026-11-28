@@ -17,14 +17,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.kmnexus.codexmeter.ui.theme.CodexMeterTheme
 
-/**
- * Air-Glass styled pull-to-refresh indicator.
- *
- * Delegates drop-down positioning and entrance animation to [PullToRefreshDefaults.IndicatorBox],
- * which moves the disc into view as the user pulls and animates it back when refreshing completes.
- * The glass disc scales/fades in proportion to [PullToRefreshState.distanceFraction] while pulling,
- * giving tactile feedback before the threshold is reached.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlassPullToRefreshIndicator(
@@ -32,8 +24,6 @@ fun GlassPullToRefreshIndicator(
     state: PullToRefreshState,
     modifier: Modifier = Modifier,
 ) {
-    // IndicatorBox handles the vertical translation during pull and the enter/exit animation so
-    // the disc descends from above the screen, matching standard M3 indicator behaviour.
     PullToRefreshDefaults.IndicatorBox(
         state = state,
         isRefreshing = isRefreshing,
@@ -44,7 +34,6 @@ fun GlassPullToRefreshIndicator(
             modifier = Modifier
                 .size(44.dp)
                 .graphicsLayer {
-                    // Scale and alpha track pull progress for responsive feel.
                     val scale = 0.6f + 0.4f * fraction
                     scaleX = scale
                     scaleY = scale

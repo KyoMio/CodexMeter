@@ -126,33 +126,6 @@ class RoomCodexSessionImportPersistence(
         }
     }
 
-    /**
-     * CM-10 R4/R5 ordering protocol — same-account deletion vs late-arriving import writes.
-     *
-     *  1. STAGE (outside the lock): the encrypted envelope is written under a random,
-     *     single-use staging key — never under the account's real credential key. The real
-     *     credential file is only written inside the boundary in step 3, after the final local
-     *     id has been verified, so a cancelled or discarded login leaves nothing behind and
-     *     compensation only ever touches writes this operation itself owns. Staging must stay
-     *     outside the boundary because a deletion has to be able to complete while the writer
-     *     is suspended inside its own save.
-     *  2. DECIDE (inside the lock, one consistent read): re-read the identity match atomically
-     *     against deletion. [allowNewRow] carries the re-login intent:
-     *      - re-login (allowNewRow=false): the matched row must still exist; gone → DISCARD.
-     *      - [expectedLocalAccountId] binds the re-login to the original account generation:
-     *        a row re-added under a NEW local id after deletion is not the original row →
-     *        DISCARD, never overwrite the replacement's credential.
-     *      - add (allowNewRow=true): a row matched at stage-time but gone now means the account
-     *        was deleted mid-validation → DISCARD; never seen at either read → genuine insert.
-     *  3. COMMIT+COMPENSATE (inside the same critical section): consume the staging key,
-     *     capture the previous credential at the final id, write the real credential file,
-     *     write the selection, then the Room row + snapshot. Boundary acquisition stays
-     *     cancellable (a cancelled login must stop), but every exit — failure or cancellation —
-     *     funnels into a cancellation-proof compensation that completes fully. Compensation is
-     *     ownership-guarded by content: it deletes or restores the credential file only when
-     *     the file still holds exactly what this operation wrote — a concurrent committed
-     *     import that superseded it is never undone.
-     */
     private suspend fun saveGuarded(
         account: ProviderAccount,
         sessionEnvelope: ProviderSessionEnvelope,
@@ -163,10 +136,6 @@ class RoomCodexSessionImportPersistence(
         val preMatch = findProviderAccount(account)
         val staged = stageEnvelope(account, sessionEnvelope, preMatch)
         val state = GuardedCommitState(consumedStagingKey = staged.stagingKey)
-        // Cancellation contract (CM-10 R5): acquiring the boundary stays cancellable — a login
-        // cancelled while queued must actually stop. Compensation, however, must always complete,
-        // so any failure or cancellation anywhere in the commit pipeline funnels into a
-        // NonCancellable cleanup that reverses only the writes this operation itself owns.
         return try {
             val request = GuardedCommitRequest(
                 account = account,
@@ -183,9 +152,6 @@ class RoomCodexSessionImportPersistence(
                 )
             }
         } catch (throwable: Throwable) {
-            // Reached when the boundary entry or any stage above was cancelled or failed before
-            // its own compensation completed. Cleanup is cancellation-proof and only ever
-            // reverses writes owned by this operation.
             cleanupOuterFailure(staged = staged, state = state)
             throw throwable
         }
@@ -204,7 +170,6 @@ class RoomCodexSessionImportPersistence(
         sessionEnvelope: ProviderSessionEnvelope,
         preMatch: com.kmnexus.codexmeter.data.local.entity.ProviderAccountEntity?,
     ): StagedImport {
-        // ---- STAGE (outside the boundary): random single-use key, never the real credential key ----
         val stagedAccount = canonicalAccount(account, preMatch?.toDomain())
         val stagedEnvelope = sessionEnvelope.copy(
             localAccountId = stagedAccount.localAccountId.value,
@@ -215,8 +180,6 @@ class RoomCodexSessionImportPersistence(
         try {
             sessionStore.save(stagingEnvelope)
         } catch (throwable: Throwable) {
-            // Cancelled (or failed) mid-write: clean the possibly partial staging file. Cleanup
-            // must complete even under cancellation.
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                 runCatching {
                     sessionStore.delete(
@@ -242,12 +205,9 @@ class RoomCodexSessionImportPersistence(
         state: GuardedCommitState,
     ): CodexSessionImporter.CommittedImport {
         val account = request.account
-        // ---- DECIDE (one consistent read inside the lock) ----
         val nowMatch = findProviderAccount(account)
             ?.takeIf { !it.status.equals(AccountStatus.Deleted.name, ignoreCase = true) }
         if (shouldDiscardCommit(preMatch, nowMatch, request.allowNewRow, request.expectedLocalAccountId)) {
-            // Remove ONLY this operation's staging write. Never restore anything — the
-            // account is deleted (or superseded); restoring old state would resurrect it.
             runCatching {
                 sessionStore.delete(
                     providerId = staged.stagingEnvelope.providerId,
@@ -272,10 +232,6 @@ class RoomCodexSessionImportPersistence(
             snapshot = request.snapshot.copyForAccount(committedAccount),
         )
 
-        // Consume the staging write, then capture the previous credential AT THE FINAL
-        // KEY inside the lock — the only correct compensation baseline. Because the
-        // real file is written here for the first time, nothing outside the lock ever
-        // aliases the live credential key.
         runCatching {
             sessionStore.delete(
                 providerId = staged.stagingEnvelope.providerId,
@@ -393,11 +349,6 @@ class RoomCodexSessionImportPersistence(
         var compensationBaselineValid: Boolean = false,
     )
 
-    /**
-     * Ownership-guarded credential compensation: act only while the file still holds exactly
-     * what THIS operation wrote. A concurrent import that committed over it owns the file now —
-     * undoing it would destroy a successful write (CM-10 R5 merge case).
-     */
     private suspend fun compensateOwnedEnvelopeWrite(
         committedEnvelope: ProviderSessionEnvelope,
         previousEnvelopeAtFinalKey: ProviderSessionEnvelope?,

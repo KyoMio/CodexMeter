@@ -29,11 +29,8 @@ class ClaudeSessionImporter(
         redirectUri: String,
         account: ProviderAccount,
     ): Result<ValidatedSessionImport> {
-        // The interceptor passes the callback as `code#state` (Hermes / Claude Code format); the
-        // Anthropic token endpoint validates `state`, so split it back out for the exchange.
         val rawCode = code.substringBefore('#')
         val state = code.substringAfter('#', "").takeIf { it.isNotBlank() }
-        // The authorization code is not a bearer token: exchange it for real tokens first.
         val tokens = when (val result = tokenClient.exchangeAuthorizationCode(rawCode, verifier, redirectUri, state)) {
             is OAuthTokenClient.Result.Failure ->
                 return Result.failure(RuntimeException("Claude OAuth token exchange failed: ${result.error}"))
@@ -63,8 +60,6 @@ class ClaudeSessionImporter(
                     createdAt = now.toString(),
                     updatedAt = now.toString(),
                 )
-                // CM-10 R4: encrypt-and-prepare only — the caller commits the envelope inside the
-                // shared delete/commit boundary after re-checking the account is still alive.
                 Result.success(
                     ValidatedSessionImport(
                         snapshot = ClaudeUsageMapper.map(

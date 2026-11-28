@@ -7,11 +7,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/**
- * Extracts the session identifiers CodexBar sends with the Kimi GetUsages call from the `kimi-auth`
- * JWT: `device_id` → x-msh-device-id, `ssid` → x-msh-session-id, `sub` → x-traffic-id. Pure JVM
- * (java.util.Base64 + kotlinx) so it runs in unit tests without Android.
- */
 internal object KimiJwtClaims {
     private val json = Json { ignoreUnknownKeys = true }
 

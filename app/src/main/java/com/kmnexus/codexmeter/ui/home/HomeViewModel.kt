@@ -119,12 +119,6 @@ class HomeViewModel(
         }
     }
 
-    /**
-     * Loads the latest persisted snapshot for display. Deliberately does NOT hit the network: opening
-     * Home (and every ON_RESUME / tab re-entry) must not trigger an API refresh, which previously
-     * caused frequent calls when switching pages. Freshness comes from manual pull-to-refresh and the
-     * periodic background worker; this only reflects whatever those have already written.
-     */
     fun loadCurrentState() {
         loadAccountChoices()
         if (currentStateLoadJob?.isActive == true) {
@@ -141,13 +135,6 @@ class HomeViewModel(
         }
     }
 
-    /**
-     * The Home selector's only job: pick a different default account. Two reload moments:
-     * - when the selection write is durably saved → render the newly selected account's cached
-     *   snapshot and trend (store reads may themselves suspend, so no speculative earlier load);
-     * - when the post-selection refresh finishes → swap in the freshly persisted snapshot.
-     * Reading the stored selection each time keeps this correct when selections arrive back to back.
-     */
     fun selectAccount(providerId: ProviderId, localAccountId: LocalAccountId) {
         val previousJob = selectAccountJob
         previousJob?.cancel()
@@ -224,7 +211,6 @@ class HomeViewModel(
         exchangeRates = exchangeRateReader.currentRates()
     }
 
-    /** Test-only: populate preference fields via injected readers without triggering a full state load. */
     internal suspend fun loadPreferencesForTest() {
         notificationPreferences = notificationPreferenceReader.notificationPreferences()
         currencyPreferences = currencyPreferenceReader.currencyPreferences()
@@ -254,8 +240,6 @@ class HomeViewModel(
         val statusDescriptionResId = state.statusDescriptionResId()
         val allWindows = state.allWindows()
         val quotaCards = allWindows
-            // A slot the provider simply did not send (Codex without a secondary_window) is noise as a
-            // "--" placeholder card; decode failures stay visible so a broken payload is noticeable.
             .filterNot { it.availability == QuotaWindowAvailability.Missing }
             .map { it.withConvertedBalance(currencyPreferences.targetCurrency, exchangeRates) }
             .map { window -> window.toQuotaCard() }
@@ -392,10 +376,6 @@ class HomeViewModel(
         trendPointsByAccount.remove(accountId)
     }
 
-    // The trend follows the window the user sees as primary. CurrentQuotaState.primaryWindow is only
-    // non-null when the snapshot contains the globally-configured primary window id (default
-    // "five_hour"), which never matches non-Codex providers (DeepSeek "balance", Antigravity families,
-    // etc.). Fall back to the snapshot's own primary-candidate window so every provider charts usage.
     private fun CurrentQuotaState.trendWindow(): QuotaWindow? =
         primaryWindow
             ?: secondaryWindows.firstOrNull { it.isPrimaryCandidate }

@@ -15,24 +15,6 @@ import com.kmnexus.codexmeter.domain.settings.NotificationAccountSelection
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceStore
 import com.kmnexus.codexmeter.notification.NotificationTargetBoundary
 
-/**
- * CM-10 R4 ordering protocol — the delete side.
- *
- * The destructive delete core (fallback selection write → state cleanup capture → credential
- * file removal → Room row removal) runs as ONE critical section inside the shared
- * notification-target boundary. Login/import commits serialize their decision+writes through
- * the same boundary, so exactly one ordering exists for every race:
- *  - commit first: the delete removes everything the commit just wrote;
- *  - delete first: the commit's in-lock re-check sees the row gone and discards its late result.
- *
- * Compensation (delete failure) reverses only the writes THIS deletion still owns, each guarded
- * against supersession: a credential file is only restored when none exists (a later re-login
- * may have written a fresh one), and the selection is only restored when it still holds the
- * fallback this deletion wrote (a later write may have moved it). Compensation steps use
- * separate short boundary sections — never one long hold — because cleanup restore callbacks
- * may suspend on external coordination; the ownership guards keep each step correct without
- * atomicity.
- */
 class AccountDeletionRepository(
     private val database: CodexMeterDatabase,
     private val secureSessionStore: SecureSessionStore,
@@ -47,8 +29,6 @@ class AccountDeletionRepository(
         providerId: ProviderId,
         localAccountId: LocalAccountId,
     ) {
-        // Deletion is the strongest local edit: any in-flight refresh for this account (or any
-        // other, since the selection may move) must not write back over the post-delete state.
         stateGuard.beginEdit()
         try {
             deleteAccountGuarded(providerId = providerId, localAccountId = localAccountId)
@@ -69,10 +49,6 @@ class AccountDeletionRepository(
         var nextSelection: CurrentAccountSelection? = null
         var sessionBeforeDelete: ProviderSessionEnvelope? = null
 
-        // State-cleanup CAPTURE runs outside the boundary: it is not part of the file/row/selection
-        // ordering (it only snapshots state for a possible compensation) and audit choreography
-        // depends on it being reachable while the destructive section waits on the boundary.
-        // It still runs before anything destructive, so compensation restores pre-delete state.
         val deletedAccountStateCleanup = runCatching {
             deletedAccountStateCleaner.clearDeletedAccountState(
                 providerId = providerId,
@@ -81,10 +57,6 @@ class AccountDeletionRepository(
         }.getOrElse { throw it }
 
         try {
-            // CM-10 R4: the destructive core — fallback decision, selection write, credential
-            // removal, row removal — is ONE critical section, and the decision reads happen inside
-            // it. A login/import commit suspended mid-validation either finished before this section
-            // (and is removed here wholesale) or enters the boundary after it (and discards itself).
             notificationTargetBoundary.serialize {
                 previousSelection = currentAccountStore.currentAccountSelection()
                 nextSelection = nextCurrentSelectionAfterDeleting(
@@ -106,8 +78,6 @@ class AccountDeletionRepository(
                     providerId = providerValue,
                     localAccountId = localValue,
                 )
-                // CM-10 R2: the Room row deletion decides pin liveness — the resolver falls back
-                // the moment the row is gone.
                 localDataDeleter.deleteLocalData(providerId = providerId, localAccountId = localAccountId)
             }
         } catch (throwable: Throwable) {
@@ -135,8 +105,6 @@ class AccountDeletionRepository(
     }
 
     private suspend fun compensateDeleteFailure(context: DeleteCompensationContext) {
-        // Compensation, ownership-guarded per step. Order: state cleanup, credential file,
-        // selection. Each step reverses only what this deletion wrote and nobody superseded.
         context.deletedAccountStateCleanup?.let { cleanup ->
             runCatching { cleanup.restore() }
         }
@@ -148,8 +116,6 @@ class AccountDeletionRepository(
                         localAccountId = context.localAccountId,
                     )
                     if (current == null) {
-                        // Only restore when no newer credential landed in the meantime —
-                        // compensation must never overwrite a committed re-login.
                         secureSessionStore.save(envelopeBeforeDelete)
                     }
                 }
@@ -160,8 +126,6 @@ class AccountDeletionRepository(
                 notificationTargetBoundary.serialize {
                     val current = currentAccountStore.currentAccountSelection()
                     if (current == rollback.nextSelection) {
-                        // Only restore when the fallback we wrote is still in place — a later
-                        // committed write owns the selection now.
                         currentAccountStore.updateCurrentAccountSelection(rollback.previousSelection)
                     }
                 }
@@ -182,21 +146,12 @@ class AccountDeletionRepository(
         val selectionRollback: SelectionRollback?,
     )
 
-    /**
-     * Notification binding is a concrete account. When that account is deleted, the runtime falls
-     * back to the default account while Settings would still show the dead id — lock the binding to
-     * whatever the runtime would now use (the post-delete default), or clear it when nothing is
-     * left. Runs after the transactional delete; a failure here must not roll back the deletion.
-     */
     private suspend fun rebindNotificationAccountAfterDelete(
         providerId: ProviderId,
         localAccountId: LocalAccountId,
     ) {
         val store = notificationPreferenceStore ?: return
         runCatching {
-            // CM-10 R2: re-read the pin INSIDE the lock and decide there. Reading outside and
-            // writing inside still lets a concurrent pin write slip between the two — the
-            // decision would rebind a pin the user just changed.
             notificationTargetBoundary.serialize {
                 val preferences = store.notificationPreferences()
                 val bound = preferences.persistentNotificationAccount
@@ -230,7 +185,6 @@ class AccountDeletionRepository(
         }
 
         val providerAccountDao = database.providerAccountDao()
-        // Prefer another account on the same provider…
         providerAccountDao
             .listByProvider(providerId.value)
             .filterNot { it.localAccountId == deletedLocalAccountId.value }
@@ -241,8 +195,6 @@ class AccountDeletionRepository(
                     localAccountId = LocalAccountId(account.localAccountId),
                 )
             }
-        // …otherwise fall back to the next usable account on ANY provider, so Home is never
-        // stranded on an empty default while accounts still exist.
         return providerAccountDao.listAll()
             .filterNot { it.localAccountId == deletedLocalAccountId.value }
             .filterNot { it.status == "deleted" }

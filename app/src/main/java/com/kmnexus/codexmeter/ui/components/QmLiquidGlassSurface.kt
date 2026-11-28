@@ -60,9 +60,6 @@ fun QmLiquidGlassSurface(
             radiusPx = radiusPx,
             modifier = Modifier.matchParentSize(),
         )
-        // The QmDeve glass shader brightens its refraction edges toward white (its `whitePoint`
-        // is not externally settable). On the thin dark navigation pill that reads as bright
-        // top/bottom edge bands, so dark navigation uses the fully theme-controlled fallback only.
         val useRealGlass = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !(isDark && role == LiquidGlassSurfaceRole.Navigation)
         if (useRealGlass) {
@@ -108,8 +105,6 @@ fun CodexMeterBackdrop(modifier: Modifier = Modifier) {
     val neutralAlt = CodexMeterTheme.colors.neutralAlt
     val tintBlue = CodexMeterTheme.colors.glassTintBlue
     val tintCyan = CodexMeterTheme.colors.glassTintCyan
-    // Theme-aware soft glow: white-ish in light, but the palette surface in dark so the
-    // ambient blob stays a subtle tint instead of a bright grey smudge on the dark backdrop.
     val glow = CodexMeterTheme.colors.surface
     Canvas(modifier = modifier) {
         drawRect(
@@ -180,9 +175,6 @@ private fun LiquidGlassFallback(
             ),
             cornerRadius = CornerRadius(radiusPx, radiusPx),
         )
-        // Light navigation keeps faint caustic lenses (softened by the real glass layered on
-        // top). Dark navigation renders the fallback alone, so skip the lenses to keep the
-        // frosted pill perfectly even.
         if (role == LiquidGlassSurfaceRole.Navigation && !isDark) {
             drawCircle(
                 color = tintBlue.copy(alpha = 0.05f),
@@ -195,15 +187,11 @@ private fun LiquidGlassFallback(
                 center = Offset(size.width * 0.72f, size.height * 0.40f),
             )
         }
-        // Top sheen: a soft white highlight on light glass; on dark glass keep it a faint
-        // edge gleam so it doesn't wash out the content beneath it.
         val topSheenAlpha = when {
             isDark -> 0.05f
             role == LiquidGlassSurfaceRole.Hero -> 0.16f
             else -> 0.18f
         }
-        // Feather the sheen with a vertical white->transparent gradient so its lower edge fades
-        // softly instead of cutting a hard line (most visible on dark glass).
         val sheenHeight = size.height * 0.44f
         drawRoundRect(
             brush = Brush.verticalGradient(
@@ -336,8 +324,6 @@ private class QmLiquidGlassHostView(context: Context) : FrameLayout(context) {
                     LiquidGlassSurfaceRole.Navigation -> 5.8f * density
                 },
             )
-            // Glass tint: a cool near-white veil on light glass; a cool dark veil on dark glass
-            // so the blurred backdrop stays dark instead of washing the content to grey.
             if (isDark) {
                 setTintColorRed(0.10f)
                 setTintColorGreen(0.13f)
@@ -396,8 +382,6 @@ private class LiquidGlassSourceView(context: Context) : View(context) {
         super.onDraw(canvas)
         val width = width.toFloat().coerceAtLeast(1f)
         val height = height.toFloat().coerceAtLeast(1f)
-        // The glass refracts this source; on dark glass it must be a cool dark base, otherwise
-        // the refracted/blurred content reads as a light wash over the dark backdrop.
         val baseColors = if (isDark) {
             intArrayOf(
                 android.graphics.Color.rgb(28, 38, 54),
@@ -422,11 +406,9 @@ private class LiquidGlassSourceView(context: Context) : View(context) {
         )
         canvas.drawRect(0f, 0f, width, height, paint)
         if (role == LiquidGlassSurfaceRole.Navigation) {
-            // Softer, inward caustics so the refracted glass reads evenly across the pill edge.
             drawLens(canvas, width * 0.22f, height * 0.34f, height * 0.66f, android.graphics.Color.argb(22, 93, 184, 255))
             drawLens(canvas, width * 0.74f, height * 0.40f, height * 0.52f, android.graphics.Color.argb(16, 126, 244, 232))
         }
-        // Top sheen: bright on light glass, a much fainter gleam on dark glass.
         val sheenAlpha = if (isDark) 22 else if (role == LiquidGlassSurfaceRole.Hero) 76 else 78
         paint.shader = LinearGradient(
             0f,

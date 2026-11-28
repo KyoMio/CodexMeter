@@ -14,10 +14,6 @@ import com.kmnexus.codexmeter.providers.kimicode.session.KimiCodeSessionPayload
 import java.time.Clock
 import kotlinx.serialization.json.Json
 
-/**
- * Validates a Kimi Code API key by fetching usage once; only a successful fetch persists the
- * encrypted session (with the chosen region base URL) and returns the first snapshot.
- */
 class KimiCodeSessionImporter(
     private val usageClient: KimiCodeUsageClient,
     private val payloadCipher: PayloadCipher,
@@ -43,7 +39,6 @@ class KimiCodeSessionImporter(
 
             is KimiCodeUsageClient.Result.Success -> {
                 val now = clock.instant()
-                // Persist the chosen region base URL so later refreshes hit the same platform.
                 val payload = KimiCodeSessionPayload(apiKey = apiKey, apiBaseUrl = baseUrl)
                 val jsonBytes = json.encodeToString(
                     KimiCodeSessionPayload.serializer(),

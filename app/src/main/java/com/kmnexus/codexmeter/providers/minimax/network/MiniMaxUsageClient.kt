@@ -48,7 +48,6 @@ class MiniMaxUsageClient(private val httpClient: ProviderHttpClient) {
             val status = dto.statusCode
             when {
                 status == null || status == 0 -> Result.Success(dto)
-                // 1004 / login-related messages mean the credential is rejected.
                 status == 1004 ||
                     dto.statusMessage?.contains("login", ignoreCase = true) == true ->
                     Result.Failure(
@@ -77,7 +76,6 @@ class MiniMaxUsageClient(private val httpClient: ProviderHttpClient) {
     }
 
     companion object {
-        /** Global platform (api.minimax.io). China-mainland accounts must select api.minimaxi.com. */
         const val DEFAULT_BASE_URL = "https://api.minimax.io"
         private const val USAGE_PATH = "/v1/api/openplatform/coding_plan/remains"
     }

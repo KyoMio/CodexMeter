@@ -103,7 +103,6 @@ class GrokOAuthDiscoveryClient(
             discoveryDecodeFailure()
         }
 
-    /** Both endpoints must stay on the xAI authority host so redirects cannot hijack OAuth traffic. */
     private fun isTrustedEndpointUrl(candidate: String): Boolean {
         val candidateUrl = candidate.toHttpUrlOrNull() ?: return false
         if (candidateUrl.scheme != HTTPS_SCHEME) return false

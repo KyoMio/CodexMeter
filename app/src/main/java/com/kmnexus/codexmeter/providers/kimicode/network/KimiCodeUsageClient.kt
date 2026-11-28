@@ -8,10 +8,6 @@ import java.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-/**
- * Fetches Kimi Code usage quota (`GET /coding/v1/usages`, Bearer API key). No path logs or returns
- * the raw response body or the API key — failures carry a fixed diagnostics digest only.
- */
 class KimiCodeUsageClient(private val httpClient: ProviderHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -44,10 +40,6 @@ class KimiCodeUsageClient(private val httpClient: ProviderHttpClient) {
         }
     }
 
-    /**
-     * Appends `/coding/v1/usages` to the base URL, tolerating a trailing slash; a base that already
-     * ends in `/coding/v1` only needs `/usages` (users sometimes paste the full console API root).
-     */
     private fun usageUrl(baseUrl: String): String {
         val trimmed = baseUrl.trimEnd('/')
         return if (trimmed.endsWith(CODING_PATH)) "$trimmed/usages" else "$trimmed$CODING_PATH$USAGE_PATH"

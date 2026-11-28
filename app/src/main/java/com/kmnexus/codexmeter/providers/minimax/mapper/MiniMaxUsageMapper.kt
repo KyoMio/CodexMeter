@@ -15,12 +15,6 @@ import com.kmnexus.codexmeter.providers.minimax.dto.MiniMaxUsageResponseDto
 import com.kmnexus.codexmeter.providers.minimax.dto.MiniMaxUsageResponseDto.ModelRemain
 import java.time.Instant
 
-/**
- * Maps MiniMax `coding_plan/remains` into quota windows. `current_*_total_count` is the limit and
- * `current_*_usage_count` is the REMAINING amount (CodexBar semantics), so used = total - remaining.
- * Text-generation models are aggregated into an interval (primary) and weekly window; other models
- * are surfaced as model buckets.
- */
 object MiniMaxUsageMapper {
     fun map(
         dto: MiniMaxUsageResponseDto,
@@ -29,8 +23,6 @@ object MiniMaxUsageMapper {
         fetchedAt: Instant,
         source: QuotaSnapshotSource,
     ): QuotaSnapshot {
-        // Drop capabilities the account isn't entitled to (status 3 = no permission), e.g. video
-        // generation on a text-only plan — otherwise it would surface as a phantom "100%" quota.
         val modelRemains = dto.effectiveModelRemains.filter { it.current_interval_status != NO_PERMISSION_STATUS }
         if (modelRemains.isEmpty()) {
             return emptySnapshot(localAccountId, fetchedAt, source)
@@ -40,8 +32,6 @@ object MiniMaxUsageMapper {
         val nonTextGenModels = modelRemains.filter { !isTextGeneration(it.model_name) }
 
         val modelBuckets = buildModelBuckets(nonTextGenModels)
-        // Attach the non-text-gen buckets to the primary window only (the account-page model-detail
-        // list flat-maps buckets across all windows, so attaching to both would double-count them).
         val primaryWindow = buildPrimaryWindow(textGenModels)?.copy(modelBuckets = modelBuckets)
         val secondaryWindow = buildSecondaryWindow(textGenModels)
 
@@ -118,11 +108,6 @@ object MiniMaxUsageMapper {
         )
     }
 
-    /**
-     * Used-percent for a window: from `used / limit` counts when a real limit exists, otherwise from
-     * the server's `remaining_percent` (percent-based plans report `total_count == 0`). Null only when
-     * neither signal is available.
-     */
     private fun usedPercentFor(totalRemaining: Int, totalLimit: Int, remainingPercents: List<Int>): Int? =
         when {
             totalLimit > 0 -> (100 - (totalRemaining * 100.0 / totalLimit).coerceIn(0.0, 100.0)).toInt()
@@ -193,7 +178,7 @@ object MiniMaxUsageMapper {
     )
 
     private const val NO_PERMISSION_STATUS = 3
-    private const val INTERVAL_WINDOW_SECONDS = 5 * 3600 // 5-hour text-gen interval
-    private const val WEEKLY_WINDOW_SECONDS = 7 * 86400 // 1 week
+    private const val INTERVAL_WINDOW_SECONDS = 5 * 3600
+    private const val WEEKLY_WINDOW_SECONDS = 7 * 86400
     private val MINIMAX_PROVIDER_ID = ProviderId("minimax")
 }

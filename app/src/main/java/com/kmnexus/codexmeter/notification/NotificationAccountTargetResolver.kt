@@ -6,17 +6,6 @@ import com.kmnexus.codexmeter.data.preferences.CurrentAccountReader
 import com.kmnexus.codexmeter.domain.model.AccountStatus
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceReader
 
-/**
- * Resolves which account the persistent status notification targets, right now.
- *
- * CM-10: the resolution must be a single, shared implementation — the state loader builds
- * notification content from it, and the publisher re-validates against it immediately before
- * posting. If the two ever drift apart, a stale account's title can be posted after the user
- * already switched away. Wiring both sides to this one resolver keeps them in lockstep.
- *
- * Resolution mirrors the epoch/notification wiring in AppContainer: a pinned account wins when
- * it still exists and is not deleted; otherwise the current default selection applies.
- */
 class NotificationAccountTargetResolver(
     private val notificationPreferenceReader: NotificationPreferenceReader,
     private val providerAccountDao: ProviderAccountDao,

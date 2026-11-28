@@ -26,8 +26,6 @@ object ZaiQuotaMapper {
             return emptySnapshot(localAccountId, fetchedAt, source)
         }
 
-        // Map every limit entry so real responses are never silently dropped; the shortest window
-        // (5h-style unit=hours) is the primary candidate, else the first entry.
         val primaryIndex = limits.indexOfFirst { it.unit == PRIMARY_WINDOW_UNIT }
             .takeIf { it >= 0 } ?: 0
         val windows = limits.mapIndexed { index, item ->
@@ -51,8 +49,6 @@ object ZaiQuotaMapper {
     private fun ZaiQuotaResponseDto.LimitItem.toQuotaWindow(isPrimary: Boolean): QuotaWindow {
         val resetAt = nextResetTime?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it) }
 
-        // `usage` is the limit/total; used = currentValue or (limit - remaining). Fall back to the
-        // server-provided `percentage` (which is already a used percent) when counts are absent.
         val limit = usage
         val used = when {
             limit != null && remaining != null ->
@@ -83,8 +79,8 @@ object ZaiQuotaMapper {
             usedPercent = usedPercent,
             resetAt = resetAt,
             limitWindowSeconds = when (unit) {
-                PRIMARY_WINDOW_UNIT -> 5 * 3600 // 5 hours
-                SECONDARY_WINDOW_UNIT -> 7 * 24 * 3600 // 1 week
+                PRIMARY_WINDOW_UNIT -> 5 * 3600
+                SECONDARY_WINDOW_UNIT -> 7 * 24 * 3600
                 else -> null
             },
             isPrimaryCandidate = isPrimary,
@@ -111,7 +107,7 @@ object ZaiQuotaMapper {
         responseDigest = null,
     )
 
-    private const val PRIMARY_WINDOW_UNIT = 3   // 5h granularity
-    private const val SECONDARY_WINDOW_UNIT = 6 // weekly
+    private const val PRIMARY_WINDOW_UNIT = 3
+    private const val SECONDARY_WINDOW_UNIT = 6
     private val ZAI_PROVIDER_ID = ProviderId("zai")
 }

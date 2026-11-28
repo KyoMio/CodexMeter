@@ -1,6 +1,5 @@
 package com.kmnexus.codexmeter.domain.update
 
-/** Compares user-facing app version names without build suffixes such as `-debug`. */
 object AppVersionComparator {
     fun isRemoteVersionNewer(currentVersionName: String, remoteVersionName: String): Boolean {
         val current = AppVersion.parse(currentVersionName) ?: return false

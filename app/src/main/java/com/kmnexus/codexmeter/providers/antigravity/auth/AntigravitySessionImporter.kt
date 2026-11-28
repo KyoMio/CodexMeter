@@ -29,7 +29,6 @@ class AntigravitySessionImporter(
         redirectUri: String,
         account: ProviderAccount,
     ): Result<ValidatedSessionImport> {
-        // Google returns an authorization code; exchange it (with client_secret) for tokens first.
         val tokens = when (val result = tokenClient.exchangeAuthorizationCode(code, verifier, redirectUri)) {
             is OAuthTokenClient.Result.Failure ->
                 return Result.failure(RuntimeException("Antigravity OAuth token exchange failed: ${result.error}"))
@@ -52,8 +51,6 @@ class AntigravitySessionImporter(
                 )
                 val jsonBytes = json.encodeToString(AntigravitySessionPayload.serializer(), payload).encodeToByteArray()
                 val encrypted = payloadCipher.encrypt(jsonBytes)
-                // CM-10 R4: encrypt-and-prepare only — the caller commits the envelope inside the
-                // shared delete/commit boundary after re-checking the account is still alive.
                 val envelope = ProviderSessionEnvelope(
                     providerId = ANTIGRAVITY_PROVIDER_ID.value,
                     localAccountId = account.localAccountId.value,

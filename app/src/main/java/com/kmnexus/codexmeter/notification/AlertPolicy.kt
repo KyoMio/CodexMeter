@@ -40,8 +40,8 @@ data class AlertDedupeKey(
     val providerId: ProviderId,
     val localAccountId: LocalAccountId,
     val windowId: QuotaWindowId,
-    val resetAt: Instant?,        // nullable for Balance (no reset)
-    val threshold: Double,        // Double for Balance amounts
+    val resetAt: Instant?,
+    val threshold: Double,
 )
 
 data class QuotaAlertEvent(
@@ -50,7 +50,7 @@ data class QuotaAlertEvent(
     val windowId: QuotaWindowId,
     val threshold: Double,
     val level: AlertLevel,
-    val remainingText: String,    // "5%" or "¥3.00" or "50/500"
+    val remainingText: String,
     val resetAt: Instant?,
 )
 

@@ -47,7 +47,6 @@ class KimiRefreshProvider(
             )
         }
 
-        // Pre-detect JWT expiry
         session.jwtExpiryEpochSeconds?.let { expiry ->
             val nowEpoch = clock.instant().epochSecond
             if (expiry <= nowEpoch) {

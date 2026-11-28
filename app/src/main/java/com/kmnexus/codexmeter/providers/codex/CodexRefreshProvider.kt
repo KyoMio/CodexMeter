@@ -26,14 +26,6 @@ class CodexRefreshProvider(
     private val mapper: CodexUsageMapper = CodexUsageMapper(),
     private val clock: Clock = Clock.systemUTC(),
 ) : RefreshProvider {
-    /**
-     * Rotates the OAuth token only when the stored access token is spent, then fetches usage.
-     *
-     * Refreshing on every poll used to rotate the refresh token several times an hour; a rotation
-     * whose result never reaches disk leaves the app holding a token the server already retired,
-     * which surfaces as a login that "keeps expiring". Per the device-code spec the token is
-     * refreshed when it is about to expire, or once after a 401/403, before giving up on the login.
-     */
     override suspend fun refresh(
         account: ProviderAccount,
         trigger: RefreshTrigger,
@@ -71,8 +63,6 @@ class CodexRefreshProvider(
         authError: QuotaError,
     ): ProviderRefreshResult {
         val rotated = when (val rotation = rotateToken(session, envelope, account)) {
-            // Report why the replacement failed rather than the 401: a network failure here is
-            // retryable and must not be mistaken for a dead credential.
             is TokenRotation.Failed -> return ProviderRefreshResult.Failure(rotation.error)
             is TokenRotation.Rotated -> rotation.session
         }
@@ -121,7 +111,6 @@ class CodexRefreshProvider(
             )
         }
 
-    /** True when the access token is expired, inside the skew, or of unknown age (legacy sessions). */
     private fun CodexSessionPayload.accessTokenIsSpent(now: Instant): Boolean =
         tokenExpiresAtEpochSeconds?.let { it <= now.epochSecond + EXPIRY_SKEW_SECONDS } ?: true
 
@@ -186,8 +175,6 @@ class CodexRefreshProvider(
 
     private companion object {
         val CODEX_PROVIDER_ID = ProviderId("codex")
-
-        /** Matches the Claude and Antigravity providers: refresh a minute before the token dies. */
         const val EXPIRY_SKEW_SECONDS = 60L
     }
 }

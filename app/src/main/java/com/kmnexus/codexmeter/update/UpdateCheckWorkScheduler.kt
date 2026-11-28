@@ -48,8 +48,6 @@ private class WorkManagerUpdateCheckWorkEnqueuer(
             plan.repeatInterval.toMillis(),
             TimeUnit.MILLISECONDS,
         ).setConstraints(
-            // The daily update check always requires a connected network by design; this constraint is
-            // intentionally fixed and not configurable (unlike RefreshWorkPlan.requiresConnectedNetwork).
             Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
         ).build()
         workManager.enqueueUniquePeriodicWork(

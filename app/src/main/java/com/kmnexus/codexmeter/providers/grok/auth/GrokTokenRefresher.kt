@@ -20,21 +20,11 @@ import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/**
- * Refreshes the grok access token with a single `refresh_token` grant. xAI rotates the refresh token
- * on every grant, so a transport-level retry could burn the replacement after a lost response — this
- * client therefore issues exactly one request and never retries (mirrors OpenClaw's xai-oauth note
- * and CodexMeter's CodexTokenRefresher rotation write-back policy). It defaults to
- * [ProviderHttpClient.noRetry]; any injected client must equally disable OkHttp transport retries.
- * A payload whose cached endpoint is missing or the retired `/oauth/token` value triggers
- * re-discovery first.
- */
 class GrokTokenRefresher(
     private val httpClient: ProviderHttpClient = ProviderHttpClient.noRetry(),
     private val json: Json = defaultJson,
     private val clock: Clock = Clock.systemUTC(),
     private val allowInsecureHttpForTests: Boolean = false,
-    // Returns the current token endpoint from OIDC discovery, or null when discovery failed.
     private val tokenEndpointDiscovery: suspend () -> String? = { discoverTokenEndpoint(httpClient) },
 ) {
     suspend fun refresh(session: GrokSessionPayload): Result {
@@ -47,7 +37,6 @@ class GrokTokenRefresher(
         val validatedEndpoint = validatedEndpoint(endpoint)
             ?: return Result.Failure(lastEndpointError)
 
-        // Single attempt: a transport failure here may already have consumed the old refresh token.
         val response = try {
             httpClient.postForm(
                 url = validatedEndpoint,
@@ -126,8 +115,6 @@ class GrokTokenRefresher(
                     idToken = idToken,
                     tokenEndpoint = tokenEndpoint,
                     lastRefreshEpochSeconds = now.epochSecond,
-                    // Knowing when the token dies lets callers skip refresh on most polls; a
-                    // response without expires_in keeps it unknown (mirrors CodexTokenRefresher).
                     tokenExpiresAtEpochSeconds = response.expiresIn.positiveSecondsOrNull()
                         ?.let { now.epochSecond + it },
                 ),
@@ -180,8 +167,6 @@ class GrokTokenRefresher(
             null
         }
 
-    // expires_in has only been observed as an integer; tolerate numeric drift (e.g. 3600.0) or a
-    // quoted string so a type change cannot make decodeSuccess discard an already-rotated token pair.
     private fun JsonElement?.positiveSecondsOrNull(): Long? =
         (this as? JsonPrimitive)
             ?.let { primitive ->
@@ -222,8 +207,6 @@ class GrokTokenRefresher(
             "refresh_token_invalidated",
         )
 
-        // Internal for tests: exercised through a MockWebServer-fronted discovery URL so the real
-        // discovery parse/trust path runs end to end (unit tests cannot reach the auth.x.ai host).
         internal suspend fun discoverTokenEndpoint(
             httpClient: ProviderHttpClient,
             discoveryUrl: String = GrokOAuthConfig.DISCOVERY_URL,

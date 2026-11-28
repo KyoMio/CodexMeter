@@ -2,11 +2,6 @@ package com.kmnexus.codexmeter.providers.kimi.dto
 
 import kotlinx.serialization.Serializable
 
-/**
- * Response of `kimi.gateway.billing.v1.BillingService/GetUsages` (www.kimi.com), mirroring CodexBar's
- * `KimiUsageResponse`. The coding scope's `detail` is a cycle quota with no verified period metadata;
- * `limits[].window` describes the short rate-limit period. Counts are strings; `resetTime` is ISO-8601.
- */
 @Serializable
 data class KimiQuotaResponseDto(
     val usages: List<Usage> = emptyList(),
@@ -38,7 +33,6 @@ data class KimiQuotaResponseDto(
         val timeUnit: String? = null,
     )
 
-    /** The coding-feature usage, falling back to the first entry. */
     fun codingUsage(): Usage? =
         usages.firstOrNull { it.scope == FEATURE_CODING } ?: usages.firstOrNull()
 

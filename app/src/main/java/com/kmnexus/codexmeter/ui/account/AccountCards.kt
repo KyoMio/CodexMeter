@@ -310,8 +310,6 @@ internal fun AccountSurfaceCard(content: @Composable () -> Unit) {
 @Composable
 private fun PlanCreditsRow(account: AccountItemUi) {
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
-    // Providers expose different fields: show only the tiles that actually have data so that, e.g.,
-    // Kimi (no plan/credits) or Antigravity (plan only) don't render "Unavailable" placeholders.
     val planType = account.planType
     val hasCredits = account.credits !is AccountCreditsUi.Unavailable
     if (planType == null && !hasCredits) return
@@ -366,8 +364,6 @@ private fun AccountMetadataTile(
 
 @Composable
 private fun QuotaSummaryRow(summaries: List<AccountQuotaSummaryUi>) {
-    // Two tiles per row (2×2 at four windows); a lone tail tile keeps half width via a weighted
-    // spacer instead of stretching across the card.
     Column(verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md)) {
         summaries.chunked(2).forEach { rowSummaries ->
             Row(
@@ -411,7 +407,6 @@ private fun QuotaSummaryTile(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        // Original native balance (shown when conversion occurred)
         summary.originalValueText?.let { original ->
             Text(
                 text = original,
@@ -419,7 +414,6 @@ private fun QuotaSummaryTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // DeepSeek-style granted/topped-up breakdown (native currency)
         if (summary.grantedText != null || summary.toppedUpText != null) {
             Text(
                 text = stringResource(

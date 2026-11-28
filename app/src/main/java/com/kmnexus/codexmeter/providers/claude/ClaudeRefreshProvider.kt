@@ -44,7 +44,6 @@ class ClaudeRefreshProvider(
             )
         }
 
-        // Refresh the access token before it expires rather than forcing a re-login.
         val nowEpoch = clock.instant().epochSecond
         val expired = session.tokenExpiresAtEpochSeconds?.let { it <= nowEpoch + EXPIRY_SKEW_SECONDS } ?: false
         if (expired) {

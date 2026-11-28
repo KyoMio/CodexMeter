@@ -35,12 +35,10 @@ class KimiSessionImporter(
                 val now = clock.instant()
                 val nowStr = now.toString()
 
-                // Serialize KimiSessionPayload(cookieValue) to JSON bytes
                 val payload = KimiSessionPayload(cookieValue = cookieJson)
                 val jsonBytes = json.encodeToString(KimiSessionPayload.serializer(), payload)
                     .encodeToByteArray()
 
-                // Create ProviderSessionEnvelope
                 val encrypted = payloadCipher.encrypt(jsonBytes)
                 val envelope = ProviderSessionEnvelope(
                     providerId = account.providerId.value,
@@ -53,9 +51,6 @@ class KimiSessionImporter(
                     updatedAt = nowStr,
                 )
 
-                // Save to session store
-
-                // Map response via KimiQuotaMapper with source=CookieAuth
                 val snapshot = KimiQuotaMapper.map(
                     dto = result.dto,
                     localAccountId = account.localAccountId,

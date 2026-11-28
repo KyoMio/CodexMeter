@@ -23,7 +23,6 @@ class AppUpdateNotificationOrchestrator {
         )
 
     private companion object {
-        // Distinct from other notification request codes (11/21/31 NotificationOrchestrator, 41/42 DeviceCodeLogin) so PendingIntents don't collide.
         const val APP_UPDATE_REQUEST_CODE = 51
     }
 }

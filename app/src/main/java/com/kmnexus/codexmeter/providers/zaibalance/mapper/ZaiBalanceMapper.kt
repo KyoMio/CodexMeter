@@ -23,9 +23,6 @@ object ZaiBalanceMapper {
         fetchedAt: Instant,
         source: QuotaSnapshotSource,
     ): QuotaSnapshot {
-        // A successful fetch always yields a balance window — even at zero balance — so the account
-        // never reads as "No quota yet" on Home. Reuses windowId "balance" so the shared label
-        // resolver (quotaWindowLabelRes) renders the localized "余额"/"Balance" title for free.
         val window = QuotaWindow(
             windowId = QuotaWindowId("balance"),
             titleKey = "zai_balance",
@@ -55,8 +52,6 @@ object ZaiBalanceMapper {
         )
     }
 
-    // formatProviderBalance() prints the stored string verbatim after the ¥ symbol, so format to a
-    // clean 2-decimal plain string here (handles scientific-notation inputs like 0E-9 -> "0.00").
     private fun formatAmount(value: Double?): String =
         BigDecimal.valueOf(value ?: 0.0).setScale(2, RoundingMode.HALF_UP).toPlainString()
 

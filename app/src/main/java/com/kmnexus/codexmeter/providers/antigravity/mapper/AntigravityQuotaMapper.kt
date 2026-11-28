@@ -17,25 +17,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 
-/**
- * Maps Antigravity quota into windows. Two entry points:
- *
- * - [mapSummary] is the primary path: it turns `:retrieveUserQuotaSummary` groups into one window
- *   per family (Gemini / Claude-GPT) × lane (5h / weekly / cycle), so a subscription shows its
- *   5-hour AND weekly windows side by side. When the summary reports no known quota the window
- *   list is empty and the caller falls back to [map].
- * - [map] is the per-model fallback (`:fetchAvailableModels` merged with `:retrieveUserQuota`):
- *   one window PER MODEL FAMILY, with each family's models carried as the window's per-model
- *   buckets for the account-page model-detail list. Each family window shows the family's LOWEST
- *   remaining quota (the most-constrained model). Internal/code-completion models (chat_*, tab_*,
- *   *-agent, *-image) are dropped; every other model id — claude, gpt-oss, unknown — joins the
- *   single Claude/GPT family, matching CodexBar's two known families.
- *
- * Both sources return proto3 JSON, which omits default values: a fully-depleted model or bucket
- * reports no `remainingFraction` at all (mapped to 0.0 = 100% used), and a blank `resetTime` maps
- * to a null `resetAt` while the entry is kept. Duplicate rows for one model keep the row with the
- * lowest remaining fraction.
- */
 object AntigravityQuotaMapper {
     private enum class Family(val key: String, val windowId: String, val priority: Int) {
         Gemini("gemini", "antigravity_gemini_window", 0),
@@ -67,7 +48,6 @@ object AntigravityQuotaMapper {
                     resetAt = parseIso(model.resetTime),
                 )
             }
-            // The same model can appear in several rows; keep its most-constrained row (first wins ties).
             .groupBy({ it.second.modelId })
             .map { (_, rows) ->
                 rows.reduce { keep, row ->
@@ -80,8 +60,6 @@ object AntigravityQuotaMapper {
             return emptySnapshot(localAccountId, fetchedAt, source)
         }
 
-        // Family order matches the summary path (Gemini first, Claude/GPT after); each family has
-        // a single window so there is no intra-family ordering to decide.
         val primaryFamily = if (bucketsByFamily.containsKey(Family.Gemini)) Family.Gemini else Family.ClaudeGpt
         val windows = bucketsByFamily.entries
             .map { (family, buckets) -> family to buildFamilyWindow(family, buckets) }
@@ -145,23 +123,17 @@ object AntigravityQuotaMapper {
                     )
                 }
             }
-            // The same window can receive several buckets (e.g. per-tier rows); keep the fullest.
             .groupBy { it.window.windowId.value }
             .map { (_, same) ->
                 same.reduce { keep, candidate ->
                     if ((candidate.window.usedPercent ?: 0) > (keep.window.usedPercent ?: 0)) candidate else keep
                 }
             }
-            // Upstream CodexBar order: family groups (Gemini first), then lane inside each family;
-            // usage level does not reorder windows.
             .sortedWith(
                 compareBy<BucketWindow> { it.family.priority }
                     .thenBy { it.lane.priority },
             )
 
-        // Upstream primary semantics: the fullest Gemini window, falling back to the fullest
-        // Claude/GPT window when the summary has no Gemini group. Dedup guarantees one window per
-        // family+lane, so "fullest" only matters if that invariant ever breaks.
         val primary = windows.asSequence()
             .filter { it.family == Family.Gemini }
             .maxByOrNull { it.window.usedPercent ?: 0 }
@@ -182,17 +154,6 @@ object AntigravityQuotaMapper {
         )
     }
 
-    /**
-     * Lane classification: the bucket's explicit `window` field wins, then the stable bucket id,
-     * then the display title. Candidates are normalized (trimmed, lowercased, underscores to
-     * dashes, trailing " limit" stripped) before matching the session aliases or "weekly".
-     *
-     * Buckets whose text matches nothing get a data-driven fallback before the cycle lane: a 5h
-     * window's reset always sits within the next 5 hours and a weekly's within 7 days, so a reset
-     * horizon within 6h / 7.5 days of the fetch (bounds inclusive) identifies the lane
-     * unambiguously. A reset already in the past, further out, or absent cannot be placed and
-     * stays cycle.
-     */
     private fun laneOf(
         window: String?,
         bucketId: String?,
@@ -216,10 +177,6 @@ object AntigravityQuotaMapper {
         return Lane.Cycle
     }
 
-    /**
-     * Bucket text first, then the group name. Only "gemini" selects the Gemini family; everything
-     * else — claude, gpt, third-party, unknown text — belongs to the single Claude/GPT family.
-     */
     private fun summaryFamilyOf(
         bucketId: String?,
         bucketTitle: String?,
@@ -254,10 +211,6 @@ object AntigravityQuotaMapper {
         )
     }
 
-    /**
-     * Classifies a model id into a display family; internal/code-completion models return null.
-     * Everything non-gemini — claude, gpt-oss, unknown ids — joins the Claude/GPT family.
-     */
     private fun familyOf(modelId: String): Family? {
         val id = modelId.lowercase()
         if (id.contains("agent") || id.contains("image")) return null
@@ -293,8 +246,6 @@ object AntigravityQuotaMapper {
     private const val FIVE_HOUR_SECONDS = 18_000
     private const val WEEK_SECONDS = 604_800
 
-    // Reset-horizon bounds for the text-classification fallback, with slack beyond the real 5h /
-    // 7d windows so stale fetches still classify.
     private val SIX_HOURS = Duration.ofHours(6)
     private val SEVEN_AND_A_HALF_DAYS = Duration.ofDays(7).plusHours(12)
 

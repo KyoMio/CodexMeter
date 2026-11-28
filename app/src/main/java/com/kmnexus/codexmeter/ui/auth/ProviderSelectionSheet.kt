@@ -49,12 +49,6 @@ import com.kmnexus.codexmeter.ui.theme.CodexMeterTypography
 private const val SHEET_DURATION_MILLIS = 320
 private const val SHEET_EXIT_DURATION_MILLIS = 250
 
-/**
- * Provider picker presented as a bottom sheet that grows up and out of the floating tab bar and
- * collapses back down into it on dismiss. Painted over the tab bar so the panel covers it while
- * open, reinforcing the "unfolding out of the bar" motion. Reuses [ProviderListItem] so the list
- * rows stay identical to the rest of the add-account flow.
- */
 @Composable
 fun ProviderSelectionSheet(
     visible: Boolean,
@@ -82,7 +76,6 @@ fun ProviderSelectionSheet(
         AnimatedVisibility(
             visible = visible,
             modifier = Modifier.align(Alignment.BottomCenter),
-            // Expand/scale from the bottom edge so the panel appears to unfold out of the tab bar.
             enter = expandVertically(
                 animationSpec = tween(SHEET_DURATION_MILLIS, easing = FastOutSlowInEasing),
                 expandFrom = Alignment.Bottom,
@@ -122,8 +115,6 @@ private fun ProviderSheetPanel(
             )
             .navigationBarsPadding()
             .padding(horizontal = CodexMeterSpacing.xl)
-            // The sheet now covers the floating tab bar, so it reaches the navigation bar directly
-            // and only needs comfortable inner breathing room at the bottom.
             .padding(top = CodexMeterSpacing.md, bottom = CodexMeterSpacing.xxl),
     ) {
         Box(
@@ -150,8 +141,6 @@ private fun ProviderSheetPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                // Cap the list so a long provider roster scrolls instead of pushing the sheet
-                // taller than the screen.
                 .heightIn(max = (screenHeightDp * 0.52f).dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.md),

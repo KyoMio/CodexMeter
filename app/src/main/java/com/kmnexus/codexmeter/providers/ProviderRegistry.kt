@@ -3,7 +3,6 @@ package com.kmnexus.codexmeter.providers
 import com.kmnexus.codexmeter.domain.model.ProviderId
 
 object ProviderRegistry {
-    /** Known provider ID constants. */
     val CODEX = ProviderId("codex")
     val DEEPSEEK = ProviderId("deepseek")
     val GROK = ProviderId("grok")
@@ -16,11 +15,6 @@ object ProviderRegistry {
     val ANTIGRAVITY = ProviderId("antigravity")
     val ZAI_BALANCE = ProviderId("zai_balance")
 
-    /**
-     * All registered providers, ordered alphabetically by display name (the order shown in the
-     * provider picker). The default provider is identified by the [ProviderConfig.isDefault] flag,
-     * not by list position.
-     */
     val all: List<ProviderConfig> = listOf(
         ProviderConfig(
             providerId = ANTIGRAVITY,
@@ -95,7 +89,6 @@ object ProviderRegistry {
         ProviderConfig(
             providerId = KIMI_CODE,
             displayName = "Kimi Code API",
-            // Shares the Kimi brand mark: same product, different credential surface.
             iconResId = com.kmnexus.codexmeter.R.drawable.ic_brand_kimi,
             authKind = ProviderAuthKind.ApiKeyImport,
             supportsBalance = false,
@@ -138,12 +131,10 @@ object ProviderRegistry {
     fun configFor(providerId: ProviderId): ProviderConfig =
         all.first { it.providerId == providerId }
 
-    /** Brand icon for a provider, or null if the provider id is unknown (e.g. legacy data). */
     @androidx.annotation.DrawableRes
     fun iconFor(providerId: ProviderId): Int? =
         all.firstOrNull { it.providerId == providerId }?.iconResId
 
-    /** Human-facing display name for a provider, falling back to the raw id when unknown. */
     fun displayNameFor(providerId: ProviderId): String =
         all.firstOrNull { it.providerId == providerId }?.displayName ?: providerId.value
 

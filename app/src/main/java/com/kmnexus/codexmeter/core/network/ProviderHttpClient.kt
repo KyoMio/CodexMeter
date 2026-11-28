@@ -112,9 +112,8 @@ class ProviderHttpClient(
 
     companion object {
         /**
-         * Client for credential-rotating requests (OAuth refresh grants). OkHttp silently replays a
-         * request after a connection failure; for a refresh token the server has already consumed,
-         * that replay burns the replacement credential — so transport retries stay off here.
+         * Disables OkHttp connection-failure replay so rotated OAuth refresh tokens
+         * are not burned (ADR-0004).
          */
         fun noRetry(): ProviderHttpClient = ProviderHttpClient(
             okHttpClient = OkHttpClient.Builder().retryOnConnectionFailure(false).build(),

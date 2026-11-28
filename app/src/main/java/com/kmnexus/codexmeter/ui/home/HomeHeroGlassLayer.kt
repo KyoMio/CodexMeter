@@ -156,8 +156,6 @@ private fun HeroAccountAvatar(account: HomeAccountUi) {
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            // Brand vectors are black-filled monochrome strokes (DESIGN §361): tint them with the
-            // theme ink so they stay visible on dark glass instead of disappearing into it.
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
@@ -176,8 +174,6 @@ private fun HeroAccountAvatar(account: HomeAccountUi) {
             Text(
                 text = account.avatarInitial,
                 style = MaterialTheme.typography.labelLarge,
-                // avatarColor() badges are light-toned in dark mode, so a dark ink reads; in light
-                // mode the badge is saturated/dark and white reads. surface alone would vanish in dark.
                 color = avatarInitialColor(),
                 maxLines = 1,
             )

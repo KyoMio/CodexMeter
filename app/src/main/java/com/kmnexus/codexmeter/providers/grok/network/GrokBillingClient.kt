@@ -15,13 +15,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-/**
- * Fetches the SuperGrok usage/billing report (`/v1/billing?format=credits`) with the OAuth access
- * token as `Authorization: Bearer`. The body is parsed defensively as a JSON tree (ZaiBalanceClient
- * style) because the endpoint is an undocumented internal contract: numeric fields may drift between
- * int / double / string and every field may be absent. Missing fields are not errors — the mapper
- * degrades them to an unavailable window.
- */
 class GrokBillingClient(private val httpClient: ProviderHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -101,7 +94,6 @@ class GrokBillingClient(private val httpClient: ProviderHttpClient) {
         const val DEFAULT_BASE_URL = "https://cli-chat-proxy.grok.com"
         private const val BILLING_PATH = "/v1/billing?format=credits"
         private const val AUTHORIZATION_HEADER = "Authorization"
-        // The chat proxy enforces a minimum CLI version header; billing carries it too (harmless).
         private const val CLIENT_VERSION_HEADER = "x-grok-client-version"
         private const val CLIENT_VERSION = "0.1.202"
     }

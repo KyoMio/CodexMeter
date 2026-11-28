@@ -4,13 +4,6 @@ import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * AES-GCM implementation of [PayloadCipher].
- *
- * The secret key is supplied lazily so the crypto logic stays platform-independent: production wires
- * an Android Keystore-backed provider ([AndroidKeystoreSecretKeyProvider]); tests can supply a plain
- * in-memory AES key to exercise the real encrypt/decrypt path on the JVM.
- */
 class AesGcmPayloadCipher(
     private val secretKeyProvider: () -> SecretKey,
 ) : PayloadCipher {

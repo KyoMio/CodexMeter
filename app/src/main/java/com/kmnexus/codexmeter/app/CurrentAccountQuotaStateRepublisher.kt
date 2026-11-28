@@ -27,9 +27,6 @@ internal class CurrentAccountQuotaStateRepublisher(
     private val stateGuard: VersionedStateGuard,
 ) : CurrentAccountStateRepublisher {
     override suspend fun republishCurrentAccountState(account: ProviderAccount) {
-        // Capture the epoch before the durable reads below. If another local edit or an account
-        // switch interleaves with those suspending reads, the rebuilt state is stale before it is
-        // even assembled, and commitIfFresh drops it instead of flickering old data onto surfaces.
         val epoch = stateGuard.captureReadToken(account.localAccountId)
         val currentSelection = currentAccountReader.currentAccountSelection() ?: return
         if (currentSelection.providerId != account.providerId ||
@@ -51,8 +48,6 @@ internal class CurrentAccountQuotaStateRepublisher(
             localAccountId = persistedAccount.localAccountId.value,
         )?.toDomain()
 
-        // Re-read the active selection inside commitIfFresh's mutex so a concurrent switch cannot
-        // race between the read and the publish.
         stateGuard.commitIfFresh(
             epoch = epoch,
             selectedAccountIdProvider = {

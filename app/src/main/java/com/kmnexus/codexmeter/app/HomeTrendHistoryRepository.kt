@@ -21,10 +21,6 @@ internal class HomeTrendHistoryRepository(
     private val quotaSnapshotDao: QuotaSnapshotDao,
     private val clock: Clock,
 ) : HomeTrendHistoryLoader {
-    /**
-     * [accountId] is the account the Home selector is showing. Null keeps the old contract:
-     * trend follows the default account.
-     */
     override suspend fun loadTrend(accountId: LocalAccountId?, query: HomeTrendQuery): List<HomeTrendPointUi> {
         val resolvedAccountId = accountId
             ?: currentAccountReader.currentAccountSelection()?.localAccountId
@@ -79,9 +75,6 @@ internal class HomeTrendHistoryRepository(
         now: Instant,
     ): List<HomeTrendPointUi> {
         val series = snapshots.mapNotNull { snapshot ->
-            // query.windowId is intentionally NOT used here: we sum across ALL of the provider's
-            // model-bucket-sum windows (e.g. Antigravity's per-family windows) so the chart
-            // reflects total usage across every model family, not just the primary one.
             val usedByModel = snapshot.windows
                 .filter { it.usesModelBucketSum && it.availability.isPresentable }
                 .flatMap { it.modelBuckets }
@@ -105,13 +98,9 @@ internal class HomeTrendHistoryRepository(
         when (displayKind) {
             QuotaWindowDisplayKind.Balance -> balanceAmount?.toDoubleOrNull()
             QuotaWindowDisplayKind.UsageCount -> usedCount?.toDouble()
-            // Providers that use MultiModelFraction set usesModelBucketSum = true and therefore
-            // take the modelBucketSumPoints path instead; in practice this scalar path only sees
-            // plain Percent windows.
             else -> usedPercent?.toDouble()
         }
 
-    // Used metrics rise with consumption; balance falls as it is spent.
     private fun consumptionDelta(prev: Double, curr: Double, displayKind: QuotaWindowDisplayKind): Double =
         if (displayKind == QuotaWindowDisplayKind.Balance) prev - curr else curr - prev
 

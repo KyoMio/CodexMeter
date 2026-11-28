@@ -14,10 +14,6 @@ import com.kmnexus.codexmeter.providers.claude.dto.ClaudeUsageResponseDto
 import java.time.Instant
 import java.time.OffsetDateTime
 
-/**
- * Maps Claude OAuth usage windows into quota windows. `utilization` is a percentage; `resets_at` is
- * ISO-8601. five_hour is primary; seven_day (and Opus/Sonnet variants) are secondary.
- */
 object ClaudeUsageMapper {
     fun map(
         dto: ClaudeUsageResponseDto,
@@ -33,8 +29,6 @@ object ClaudeUsageMapper {
             dto.seven_day?.let {
                 add(toWindow(it, "claude_7d_window", SEVEN_DAY_SECONDS, "7 days", isPrimary = false))
             }
-            // Pay-as-you-go spend, surfaced right after the 7-day window so it lands in the account
-            // summary; only when the user has enabled it and a monthly cap exists.
             extraUsageWindow(dto.extra_usage)?.let { add(it) }
             dto.seven_day_opus?.let {
                 add(toWindow(it, "claude_7d_opus_window", SEVEN_DAY_SECONDS, "7 days · Opus", isPrimary = false))
@@ -107,12 +101,10 @@ object ClaudeUsageMapper {
                 QuotaWindowAvailability.Available
             },
             displayKind = QuotaWindowDisplayKind.Percent,
-            // Spend figure (e.g. "$25.00 / $100.00"); the account page renders this instead of percent.
             subLabel = formatSpend(used, limit, extra.currency),
         )
     }
 
-    /** Cents -> "$25.00 / $100.00" style spend string. */
     private fun formatSpend(usedCents: Double, limitCents: Double, currency: String?): String {
         val symbol = when (currency?.uppercase()) {
             "USD" -> "$"

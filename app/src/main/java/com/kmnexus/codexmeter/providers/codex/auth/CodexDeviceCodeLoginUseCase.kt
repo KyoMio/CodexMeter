@@ -21,7 +21,6 @@ sealed interface CodexDeviceCodeLoginMode {
 
     data class Relogin(
         val expectedProviderAccountId: ProviderAccountId,
-        /** Original local account id captured at re-login start: the account generation binding. */
         val expectedLocalAccountId: com.kmnexus.codexmeter.domain.model.LocalAccountId? = null,
     ) : CodexDeviceCodeLoginMode
 }
@@ -238,11 +237,6 @@ class CodexDeviceCodeLoginUseCase(
         )
     }
 
-    /**
-     * Resolves an [CodexDeviceCodeLoginState.AccountMismatchDecision] by importing the held session as
-     * a new account. The importer reconciles by the actual chatgpt_account_id, so this connects (or
-     * rebinds to) the account the user actually signed into rather than the re-login target.
-     */
     suspend fun confirmAddAccountFromMismatch(): CodexDeviceCodeLoginState {
         val pending = stateMutex.withLock {
             activeAttempt as? ActiveAttempt.MismatchPending
@@ -299,8 +293,6 @@ class CodexDeviceCodeLoginUseCase(
             }
             val mismatchState = accountMismatchState(attempt, session)
             if (mismatchState != null) {
-                // Re-login landed on a different Codex account. Hold the validated session so the user
-                // can confirm adding it as a NEW account (or cancel); nothing is imported until then.
                 currentState = mismatchState
                 activeAttempt = ActiveAttempt.MismatchPending(
                     attemptId = attempt.attemptId,
@@ -479,7 +471,6 @@ class CodexDeviceCodeLoginUseCase(
             val session: CodexSessionPayload,
         ) : ActiveAttempt
 
-        /** A re-login whose account differs from the target, awaiting the user's add-or-cancel choice. */
         data class MismatchPending(
             override val attemptId: DeviceCodeLoginAttemptId,
             override val mode: CodexDeviceCodeLoginMode,

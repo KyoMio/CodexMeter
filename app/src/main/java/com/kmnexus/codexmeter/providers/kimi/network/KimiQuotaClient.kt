@@ -9,11 +9,6 @@ import java.util.TimeZone
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-/**
- * Fetches Kimi coding usage from the www.kimi.com Connect-RPC billing service, matching CodexBar's
- * [KimiUsageFetcher]. The captured `kimi-auth` value is a JWT used both as the Bearer token and the
- * cookie; session identifiers are derived from it. There is a single global host (no region split).
- */
 class KimiQuotaClient(private val httpClient: ProviderHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
 

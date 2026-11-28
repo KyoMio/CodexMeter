@@ -20,9 +20,6 @@ class WidgetQuotaStateUpdater(
 ) : CurrentQuotaStatePublisher, PerAccountQuotaEffectPublisher {
     private val appContext = context.applicationContext
 
-    // Widgets are per-account surfaces: a widget pinned to account B must reflect B's refresh even
-    // when A is the selected account. This channel is the per-account one — it fires on every
-    // refresh; the loader re-reads durable per-account state so nothing current-scoped is clobbered.
     override suspend fun publishAccountEffects(state: CurrentQuotaState) = publish(state)
 
     override suspend fun publish(state: CurrentQuotaState) {

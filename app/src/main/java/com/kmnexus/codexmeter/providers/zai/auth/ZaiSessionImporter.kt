@@ -37,12 +37,10 @@ class ZaiSessionImporter(
                 val now = clock.instant()
                 val nowStr = now.toString()
 
-                // Persist the chosen region base URL so later refreshes hit the same platform.
                 val payload = ZaiSessionPayload(apiKey = apiKey, apiBaseUrl = baseUrl)
                 val jsonBytes = json.encodeToString(ZaiSessionPayload.serializer(), payload)
                     .encodeToByteArray()
 
-                // Create ProviderSessionEnvelope
                 val encrypted = payloadCipher.encrypt(jsonBytes)
                 val envelope = ProviderSessionEnvelope(
                     providerId = account.providerId.value,
@@ -55,9 +53,6 @@ class ZaiSessionImporter(
                     updatedAt = nowStr,
                 )
 
-                // Save to session store
-
-                // Map response via ZaiQuotaMapper with source=ApiKeyImport
                 val snapshot = ZaiQuotaMapper.map(
                     dto = result.dto,
                     localAccountId = account.localAccountId,

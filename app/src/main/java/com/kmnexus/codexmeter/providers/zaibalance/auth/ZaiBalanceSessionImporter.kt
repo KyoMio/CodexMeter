@@ -20,7 +20,6 @@ class ZaiBalanceSessionImporter(
 ) : SessionImporter {
     private val json = Json { ignoreUnknownKeys = true }
 
-    // The balance endpoint is China-only (open.bigmodel.cn); apiBaseUrl is ignored.
     override suspend fun importFromApiKey(
         apiKey: String,
         account: ProviderAccount,

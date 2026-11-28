@@ -38,7 +38,6 @@ object NoopAppUpdateDownloadUseCase : AppUpdateDownloadUseCase {
         AppUpdateDownloadResult.Failure("app_update_downloader_not_wired")
 }
 
-/** Android-free seam; keeps the update-check use case unit-testable without Android dependencies. */
 fun interface AppUpdateNotifier {
     fun notifyUpdateAvailable(update: AppUpdateInfo)
 }

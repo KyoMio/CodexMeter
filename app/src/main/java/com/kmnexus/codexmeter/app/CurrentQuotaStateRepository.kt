@@ -56,9 +56,6 @@ internal class CurrentQuotaStateRepository(
 
     override suspend fun loadStatusNotificationState(refreshedState: CurrentQuotaState): CurrentQuotaState {
         val preferences = notificationPreferenceReader.notificationPreferences()
-        // CM-10: when a shared resolver is wired, resolution MUST come from the same
-        // implementation the publisher validates against — drifting duplicates are how the
-        // stale-title race survived the epoch guard.
         val account = notificationTargetResolver?.let { resolver ->
             resolver.resolveTargetSelection()?.let { loadAccount(it) }
         } ?: run {
@@ -141,15 +138,6 @@ internal class CurrentQuotaStateRepository(
         )
 }
 
-/**
- * Resolves the primary window for the persistent status notification.
- *
- * When the stored persistentNotificationWindowId belongs to a previous account and is absent from
- * the current account's snapshot, [CurrentQuotaState.primaryWindow] is null. The same applies when
- * the id is present but the provider stopped sending that slot (Codex without a secondary_window).
- * Rather than showing no quota in the notification, fall back to the account's own available
- * primary-candidate window, or else the first window in the snapshot.
- */
 internal fun resolveNotificationPrimaryWindow(state: CurrentQuotaState): QuotaWindow? {
     val chosen = state.primaryWindow?.takeUnless { it.availability == QuotaWindowAvailability.Missing }
     if (chosen != null) return chosen

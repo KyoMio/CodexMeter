@@ -101,7 +101,6 @@ class CodexMeterWidgetConfigurationActivity : ComponentActivity() {
             val available = windowOptionsByAccount[selectedAccount?.localAccountId?.value].orEmpty().map { it.windowId }
             val initialSelection = retainAvailableWindowIds(configuration.selectedWindowIds, available)
                 .ifEmpty {
-                    // 默认勾选 app 主窗口；不可用则勾第一个可用窗口。
                     listOfNotNull(available.firstOrNull { it == defaultWindowId } ?: available.firstOrNull())
                 }
 

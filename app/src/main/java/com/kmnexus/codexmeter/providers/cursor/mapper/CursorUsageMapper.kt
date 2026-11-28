@@ -14,10 +14,6 @@ import com.kmnexus.codexmeter.providers.cursor.dto.CursorUsageBucket
 import com.kmnexus.codexmeter.providers.cursor.dto.CursorUsageResponseDto
 import java.time.Instant
 
-/**
- * Maps Cursor's usage-summary into percent windows. `plan` (primary) and `onDemand` report spend
- * caps in cents; used% = used / limit, matching CodexBar's dashboard projection.
- */
 object CursorUsageMapper {
     fun map(
         dto: CursorUsageResponseDto,
@@ -70,8 +66,6 @@ object CursorUsageMapper {
         val percentUsed = bucket.totalPercentUsed
         if (percentUsed == null && used == null && limit == null) return null
 
-        // Prefer the server-provided percent (works for free-tier `limit == 0`); fall back to the
-        // legacy cent-based `used / limit` projection only when no percent is reported.
         val usedPercent = when {
             percentUsed != null -> percentUsed.coerceIn(0.0, 100.0).toInt()
             limit != null && limit > 0 -> ((used ?: 0) * 100.0 / limit).coerceIn(0.0, 100.0).toInt()

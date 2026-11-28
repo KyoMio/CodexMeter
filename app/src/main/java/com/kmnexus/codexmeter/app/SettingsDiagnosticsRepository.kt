@@ -251,7 +251,6 @@ private class AndroidWorkManagerStatusReader(
             wm.getWorkInfosForUniqueWork(periodicName).get(750, TimeUnit.MILLISECONDS)
         }.getOrNull()
 
-        // No one-time unique work exists in this project; report a static sentinel.
         WorkManagerDiagnostics(
             periodicStatus = periodic.formatStatus(periodicName),
             periodicRunAttemptCount = periodic?.maxOfOrNull { it.runAttemptCount },

@@ -4,15 +4,6 @@ import com.kmnexus.codexmeter.data.secure.ProviderSessionEnvelope
 import com.kmnexus.codexmeter.domain.model.ProviderAccount
 import com.kmnexus.codexmeter.domain.quota.QuotaSnapshot
 
-/**
- * A validated credential import: the quota snapshot plus the freshly encrypted session envelope
- * the caller must persist.
- *
- * CM-10 R4 ordering protocol: importers prepare the envelope (encrypt, build) but NEVER write it.
- * The envelope is a late-arriving write racing account deletion; it may only be committed inside
- * the shared account delete/commit boundary, after re-checking the account is still alive.
- * The caller ([com.kmnexus.codexmeter.domain.auth.SessionLoginUseCase]) owns that commit.
- */
 data class ValidatedSessionImport(
     val snapshot: QuotaSnapshot,
     val sessionEnvelope: ProviderSessionEnvelope,

@@ -21,7 +21,6 @@ enum class QuotaWindowAvailability {
 
 enum class QuotaSnapshotSource {
     DeviceCodeLogin,
-    // Legacy values are kept so older local history can still be decoded.
     OAuthWebView,
     AuthJsonImport,
     BackgroundRefresh,
@@ -58,19 +57,14 @@ data class QuotaWindow(
     val displayKind: QuotaWindowDisplayKind = QuotaWindowDisplayKind.Percent,
     val balanceAmount: String? = null,
     val balanceCurrency: String? = null,
-    // Pre-conversion balance, set only when a currency conversion was applied (presentation-only, never persisted).
     val originalBalanceAmount: String? = null,
     val originalBalanceCurrency: String? = null,
-    // Optional credit breakdown (e.g. DeepSeek granted vs topped-up), persisted from the provider snapshot.
     val grantedBalance: String? = null,
     val toppedUpBalance: String? = null,
     val usedCount: Int? = null,
     val limitCount: Int? = null,
     val subLabel: String? = null,
     val modelBuckets: List<QuotaModelBucket> = emptyList(),
-    // When true, the home usage chart aggregates this window's per-hour usage by summing
-    // per-model used-fraction deltas instead of diffing usedPercent. Set by providers whose
-    // usedPercent is not a usage total (e.g. Antigravity reports the worst single model).
     val usesModelBucketSum: Boolean = false,
 ) {
     val remainingPercent: Int? = usedPercent?.let { 100 - it.coerceIn(0, 100) }
@@ -114,5 +108,5 @@ internal fun QuotaWindow.canAlert(): Boolean = when {
     displayKind == QuotaWindowDisplayKind.UsageCount -> {
         usedCount != null && limitCount != null && usedCount > 0
     }
-    else -> usedPercent in 0..100 && resetAt != null  // Percent, MultiModelFraction
+    else -> usedPercent in 0..100 && resetAt != null
 }

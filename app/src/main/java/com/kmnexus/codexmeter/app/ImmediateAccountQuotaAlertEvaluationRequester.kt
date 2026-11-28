@@ -9,11 +9,6 @@ import com.kmnexus.codexmeter.refresh.CurrentQuotaStatePublisher
 import com.kmnexus.codexmeter.refresh.PerAccountQuotaEffectPublisher
 import com.kmnexus.codexmeter.ui.account.AccountQuotaAlertEvaluationRequester
 
-/**
- * Production [AccountQuotaAlertEvaluationRequester] wiring: immediately evaluates alerts for the
- * toggled account on [perAccountEffectsPublisher], then updates status presentation under
- * [VersionedStateGuard.commitSerialized].
- */
 internal class ImmediateAccountQuotaAlertEvaluationRequester(
     private val loadAccountState: suspend (
         providerId: ProviderId,

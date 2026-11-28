@@ -2,7 +2,7 @@
 # (buildUponDefaultConfig). Only the rules the architecture contract cares
 # about are pinned here; everything else keeps the upstream defaults, and the
 # historical debt lives in baseline.xml. The five hard gates below must stay
-# active: they encode RULES.md §5/§8.4 and the exception-handling red lines.
+# active: they encode RULES.md §2 and the exception-handling red lines.
 exceptions:
   active: true
   SwallowedException:

@@ -41,11 +41,6 @@ import com.kmnexus.codexmeter.ui.theme.CodexMeterShapes
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
 import com.kmnexus.codexmeter.ui.theme.CodexMeterTypography
 
-/**
- * Lists every registered provider and lets the user pick one to add an account. On selection the
- * caller branches on the provider's auth type. Styled per DESIGN.md (Air Glass backdrop, restrained
- * surface cards, brand-icon tiles) and fully resource-backed for zh-rCN + en.
- */
 @Composable
 fun ProviderSelectionScreen(
     onProviderSelected: (ProviderId) -> Unit,

@@ -13,7 +13,6 @@ data class NotificationPreferences(
     val limitThreshold: Int = LIMIT_THRESHOLD,
     val balanceCautionThreshold: Double = DEFAULT_BALANCE_CAUTION_THRESHOLD,
     val balanceWarningThreshold: Double = DEFAULT_BALANCE_WARNING_THRESHOLD,
-    // Background refresh cadence in minutes; 0 = manual (no periodic refresh).
     val backgroundRefreshIntervalMinutes: Int = DEFAULT_REFRESH_INTERVAL_MINUTES,
     val persistentNotificationAccount: NotificationAccountSelection? = null,
     val persistentNotificationWindowId: QuotaWindowId = DEFAULT_NOTIFICATION_WINDOW_ID,
@@ -25,8 +24,6 @@ data class NotificationPreferences(
         require(limitThreshold == LIMIT_THRESHOLD) { "limit threshold is fixed at 0" }
         require(LIMIT_THRESHOLD < warningThreshold) { "warning threshold must be higher than limit" }
         require(warningThreshold < cautionThreshold) { "caution threshold must be higher than warning" }
-        // Any provider window id is allowed here; SUPPORTED_NOTIFICATION_WINDOW_IDS is still
-        // used by withLegacyPrimaryWindowAlertForAccount for migration logic.
         require(backgroundRefreshIntervalMinutes >= 0) { "refresh interval minutes must be non-negative" }
     }
 

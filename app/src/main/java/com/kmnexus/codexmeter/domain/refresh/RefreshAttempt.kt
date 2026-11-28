@@ -9,7 +9,6 @@ enum class RefreshTrigger {
     AppOpen,
     Manual,
     Widget,
-    // Legacy trigger kept so older local refresh attempts can still be decoded.
     ImportValidation,
     AccountSwitch,
     Periodic,

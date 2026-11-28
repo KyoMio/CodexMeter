@@ -24,11 +24,6 @@ internal class RepublishingNotificationPreferenceStore(
     override suspend fun updateNotificationPreferences(preferences: NotificationPreferences) {
         stateGuard.beginEdit()
         try {
-            // CM-10 R1: binding changes (persistentNotificationAccount) move the notification
-            // target. Serialize against the posting boundary so a post that passed its re-check
-            // cannot be interleaved between this write and system notification submission.
-            // The critical section is the DataStore write alone — the republish below runs
-            // after release and (commitSerialized) respects the commitMutex-first lock order.
             notificationTargetBoundary.serialize {
                 delegate.updateNotificationPreferences(preferences)
             }
@@ -39,14 +34,11 @@ internal class RepublishingNotificationPreferenceStore(
             stateGuard.commitSerialized {
                 val state = currentQuotaStateLoader.loadCurrentState()
                 currentQuotaStatePublisher.publish(state)
-                // Threshold and toggle changes must re-evaluate alerts NOW (docs/SPEC.md: threshold
-                // updates re-evaluate alerts).
                 perAccountEffectsPublisher.publishAccountEffects(state)
             }
         } catch (exception: CancellationException) {
             throw exception
         } catch (_: Exception) {
-            // Preference writes are durable; presentation refresh can recover on the next state update.
         }
     }
 }

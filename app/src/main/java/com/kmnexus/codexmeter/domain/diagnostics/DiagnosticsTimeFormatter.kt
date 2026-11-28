@@ -4,10 +4,6 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
-/**
- * Pure helpers for rendering epoch-millis timestamps into human-readable diagnostics text.
- * UTC ISO keeps output deterministic and avoids leaking the device's precise timezone.
- */
 object DiagnosticsTimeFormatter {
     fun render(epochMillisText: String?, nowMillis: Long?): String? {
         if (epochMillisText == null) return null

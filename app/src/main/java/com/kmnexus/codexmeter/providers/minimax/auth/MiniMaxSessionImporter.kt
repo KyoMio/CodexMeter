@@ -39,7 +39,6 @@ class MiniMaxSessionImporter(
 
             is MiniMaxUsageClient.Result.Success -> {
                 val now = clock.instant()
-                // Persist the chosen region base URL so later refreshes hit the same platform.
                 val payload = MiniMaxSessionPayload(apiKey = apiKey, apiBaseUrl = baseUrl)
                 val jsonBytes = json.encodeToString(
                     MiniMaxSessionPayload.serializer(),

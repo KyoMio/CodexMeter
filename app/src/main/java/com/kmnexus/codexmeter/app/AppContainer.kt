@@ -174,7 +174,6 @@ class AppContainer private constructor(
     val homeCurrentQuotaStateLoader: HomeCurrentQuotaStateLoader,
     val homeRefreshUseCase: HomeRefreshUseCase,
     val deviceCodeLoginController: DeviceCodeLoginController,
-    /** Per-provider device-code login controllers; the legacy single property is the codex entry. */
     val deviceCodeLoginControllers: Map<ProviderId, DeviceCodeLoginController>,
     val deviceCodeLoginNotifiers: Map<ProviderId, DeviceCodeLoginNotifier>,
     val deviceCodeLoginNotifier: DeviceCodeLoginNotifier,
@@ -200,21 +199,12 @@ class AppContainer private constructor(
     val exchangeRateRefresher: ExchangeRateRefresher,
     val notificationWindowChoicesLoader: NotificationWindowChoicesLoader,
 ) {
-    /**
-     * Debug-only injection seam (see DebugFixtureBridge's KDoc): a scenario-agnostic bundle of
-     * raw storage handles consumed exclusively by fixture tooling in `app/src/debug/`. Assigned
-     * once during construction; main code never reads it.
-     */
     internal var debugFixtureBridge: DebugFixtureBridge? = null
         private set
 
     suspend fun activeQuotaRefreshAccounts(): List<ProviderAccount> =
         currentAccountStore.activeAccounts()
 
-    /**
-     * Pull-to-refresh on the Account screen: refresh every manually-refreshable account in parallel,
-     * including NeedsReauth ones, so a transient failure can be retried and self-heal on success.
-     */
     val accountRefreshAllUseCase: AccountRefreshAllUseCase
         get() = AccountRefreshAllUseCase {
             MultiAccountRefreshRunner(
@@ -240,7 +230,6 @@ class AppContainer private constructor(
             val appearancePreferences = AppearancePreferences.create(
                 file = appContext.preferencesDataStoreFile(APPEARANCE_PREFERENCES_FILE_NAME),
             )
-            // Preheat the first value synchronously so the first frame uses the correct theme.
             val initialThemeMode = runBlocking {
                 appearancePreferences.themeMode.first()
             }
@@ -280,12 +269,7 @@ class AppContainer private constructor(
                 exchangeRateReader = exchangeRateRepository,
                 clock = clock,
             )
-            // CM-10 R1: one shared target-write serialization boundary — every writer that
-            // moves the notification target (selection, pin, deletion fallback) and the posting
-            // re-check+post pair must share this instance, or the mutex does not serialize them.
             val notificationTargetBoundary = NotificationTargetBoundary()
-            // CM-10: one shared resolver — the loader builds content from it and the publisher
-            // validates against the same implementation at the posting boundary.
             val notificationTargetResolver = NotificationAccountTargetResolver(
                 notificationPreferenceReader = notificationPreferences,
                 providerAccountDao = database.providerAccountDao(),
@@ -365,10 +349,7 @@ class AppContainer private constructor(
             val claudeUsageClient = ClaudeUsageClient(httpClient)
             val claudeTokenClient = OAuthTokenClient(
                 httpClient = httpClient,
-                // Mirrors Hermes' proven exchange: claude.ai + JSON body + state + UA. The host is
-                // claude.ai (not console.anthropic.com, whose /v1/oauth/token now 404s); the
-                // console.anthropic.com/oauth/code/callback redirect_uri is just the registered
-                // client identifier echoed back in the exchange, not a host we call.
+                // Anthropic OAuth: console.anthropic.com/v1/oauth/token 404s; exchange via claude.ai (ADR-0004).
                 tokenEndpoint = "https://claude.ai/v1/oauth/token",
                 clientId = "9d1c250a-e61b-44d9-88ed-5944d1962f5e",
                 diagnosticsPrefix = "claude_oauth",
@@ -399,9 +380,7 @@ class AppContainer private constructor(
             )
             val grokSessionCipher = AesGcmGrokSessionCipher(payloadCipher)
             val grokBillingClient = GrokBillingClient(httpClient)
-            // xAI rotates the refresh token on every grant: the refresher must keep its default
-            // ProviderHttpClient.noRetry() client — a retrying shared client would silently burn
-            // the retired refresh token when a refresh response is lost in transport.
+            // xAI rotates refresh tokens per grant; keep default ProviderHttpClient.noRetry() (ADR-0004).
             val grokTokenRefresher = GrokTokenRefresher()
             val grokRefreshProvider = GrokRefreshProvider(
                 sessionStore = sessionStore,
@@ -561,8 +540,6 @@ class AppContainer private constructor(
                     currentAccountStore = currentAccountPreferences,
                     deletedAccountStateCleaner = widgetDeletedAccountStateCleaner,
                     notificationPreferenceStore = notificationPreferences,
-                    // Shared across coordinator/mutation/deletion/republisher: one generation
-                    // timeline for every async write-back defense decision.
                     stateGuard = sharedStateGuard,
                     notificationTargetBoundary = notificationTargetBoundary,
                 ),
@@ -650,8 +627,6 @@ class AppContainer private constructor(
                 defaultDisplayName = defaultAccountDisplayName,
                 clock = clock,
             )
-            // Grok mirrors Codex's two-phase device-code import; persistence reuses the same
-            // Room reconcile-and-rollback path (reconciliation is by provider account id).
             val grokSessionImportPersistence = RoomCodexSessionImportPersistence(
                 database = database,
                 sessionStore = sessionStore,
@@ -794,9 +769,6 @@ class AppContainer private constructor(
                 currentAccountReader = currentAccountReader,
                 providerAccountDao = database.providerAccountDao(),
             )
-            // Separate notification-only publishing from the full composite (which includes
-            // WidgetQuotaStateUpdater) so a single refresh or immediate alert evaluation never
-            // triggers widget.updateAll twice.
             val notificationOnlyPublisher = CompositeCurrentQuotaStatePublisher(
                 (currentQuotaStatePublisher as? CompositeCurrentQuotaStatePublisher)
                     ?.members
@@ -855,7 +827,6 @@ class AppContainer private constructor(
                     } catch (exception: CancellationException) {
                         throw exception
                     } catch (_: Exception) {
-                        // Account selection is already durable; a later refresh/app open can recover state.
                     }
                 },
                 currentAccountStateRepublisher = currentAccountStateRepublisher,
@@ -986,8 +957,6 @@ class AppContainer private constructor(
                 ),
             ).apply {
                 if (BuildConfig.DEBUG) {
-                    // Debug-only seam handoff: fixture tooling (debug source set only) reads these
-                    // handles to seed sanitized fake data. No scenario knowledge crosses this line.
                     debugFixtureBridge = DebugFixtureBridge(
                         database = database,
                         sessionStore = sessionStore,
@@ -1046,7 +1015,6 @@ private val CODEX_PROVIDER_ID = ProviderId("codex")
 private val GROK_PROVIDER_ID = ProviderId("grok")
 private const val GROK_SESSION_SCHEMA_VERSION = 1
 
-/** Encrypts/decrypts [GrokSessionPayload] envelopes with the shared Keystore-backed AES-GCM cipher. */
 private class AesGcmGrokSessionCipher(
     private val payloadCipher: PayloadCipher,
 ) : GrokSessionCipher {

@@ -25,14 +25,6 @@ import com.kmnexus.codexmeter.R
 import com.kmnexus.codexmeter.ui.theme.CodexMeterTheme
 import com.kmnexus.codexmeter.ui.theme.CodexMeterSpacing
 
-/**
- * Shared chrome for every provider sign-in screen (Codex device-code, WebView cookie / OAuth, API
- * key). A single fixed-height top bar with a left-aligned back control and a centered-baseline title
- * keeps the header visually identical across providers and removes the per-screen misalignment that
- * came from ad-hoc [Row] headers where a [androidx.compose.material3.TextButton] and a [Text] sat on
- * different vertical baselines. Background is supplied by the navigation destination's backdrop, so
- * this scaffold does not draw its own.
- */
 @Composable
 fun AuthScaffold(
     title: String,
@@ -62,7 +54,6 @@ private fun AuthTopBar(
     ) {
         IconButton(onClick = onBack) {
             Icon(
-                // Reuse the chevron asset, rotated to point left as a back affordance.
                 painter = painterResource(R.drawable.ic_chevron_down),
                 contentDescription = stringResource(R.string.auth_back),
                 tint = CodexMeterTheme.colors.primary,

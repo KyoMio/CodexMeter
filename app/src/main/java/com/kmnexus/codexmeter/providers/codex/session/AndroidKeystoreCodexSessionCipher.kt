@@ -108,6 +108,5 @@ private data class StoredCodexSessionPayload(
     val accountId: String?,
     val accountEmail: String? = null,
     val lastRefresh: String?,
-    // Additive and optional: sessions written before this field decode with null and refresh once.
     val tokenExpiresAtEpochSeconds: Long? = null,
 )

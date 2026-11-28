@@ -94,7 +94,6 @@ private fun ThemeModeSegmentedControl(
     val pillShape = RoundedCornerShape(999.dp)
     val trackColor = CodexMeterTheme.colors.neutralAlt
     val selectedColor = CodexMeterTheme.colors.accent
-    // Dark ink reads better on the brighter dark-mode accent; white on the darker light-mode accent.
     val onSelectedColor = if (CodexMeterTheme.colors.isDark) Color(0xFF08121F) else Color.White
     val onUnselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
     val animatorsEnabled = rememberCodexMeterAnimatorsEnabled()
@@ -118,7 +117,6 @@ private fun ThemeModeSegmentedControl(
                 },
                 label = "appearance_indicator_offset",
             )
-            // Single sliding selected pill that animates between segments (like the bottom tab bar).
             Box(
                 modifier = Modifier
                     .offset(x = indicatorOffset)
@@ -230,8 +228,6 @@ internal fun AlertsCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // Balance-type providers (DeepSeek) alert on a currency amount instead of a percent.
-            // Display currency is shown inline so the unit is obvious alongside the thresholds.
             ChoiceSummaryTextRow(
                 titleResId = R.string.settings_currency_target_title,
                 descriptionResId = R.string.settings_currency_target_description,
@@ -316,8 +312,6 @@ internal fun RefreshCard(
                 checked = refresh.backgroundRefreshEnabled,
                 onCheckedChange = onBackgroundRefreshChanged,
             )
-            // Group the interval control with its "last result" status so the caption hugs the row
-            // (tight xs gap) instead of floating a full md gap below it, which read as an empty line.
             Column(verticalArrangement = Arrangement.spacedBy(CodexMeterSpacing.xs)) {
                 ChoiceSummaryRow(
                     titleResId = R.string.settings_refresh_interval_title,
@@ -402,11 +396,6 @@ internal fun ChoiceSummaryTextRow(
     ChoiceSummaryRowLayout(titleResId, descriptionResId, valueText, onClick)
 }
 
-/**
- * The whole row is the tap target and its height tracks the text, so a description-less row collapses
- * to the title height instead of leaving an empty line below it — a min-height TextButton used to
- * force the row taller than its single-line title (e.g. "Refresh interval").
- */
 @Composable
 private fun ChoiceSummaryRowLayout(
     titleResId: Int,
@@ -426,8 +415,6 @@ private fun ChoiceSummaryRowLayout(
         SettingsItemText(titleResId, descriptionResId, modifier = Modifier.weight(1f))
         Text(
             text = valueText,
-            // Match TextButton's 12dp end content padding so these tappable values line up with the
-            // TextButton-based action rows (e.g. the "Clear" buttons) instead of hugging the card edge.
             modifier = Modifier.padding(end = 12.dp),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,

@@ -12,12 +12,7 @@ import android.graphics.Shader
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Pre-renders the widget status rail as a bitmap so Glance/RemoteViews can show a soft glow.
- *
- * Glance cannot apply a runtime Gaussian blur modifier inside launcher widgets, so the rail uses a
- * widget-safe bitmap: a blurred halo underneath and a crisp semantic core line above it.
- */
+// Glance cannot run Gaussian blur in RemoteViews; pre-rendered as bitmap.
 internal object WidgetStatusGlowRenderer {
     fun render(
         context: Context,

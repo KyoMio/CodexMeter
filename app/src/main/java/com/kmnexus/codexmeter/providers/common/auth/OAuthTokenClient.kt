@@ -10,21 +10,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Generic OAuth 2.0 token endpoint client (authorization-code exchange + refresh) shared by the
- * PKCE providers (Claude, Antigravity).
- *
- * The authorization `code` returned from the consent flow is NOT an access token; it must be
- * exchanged here for `{access_token, refresh_token, expires_in}` before any usage API call.
- */
 class OAuthTokenClient(
     private val httpClient: ProviderHttpClient,
     private val tokenEndpoint: String,
     private val clientId: String,
     private val clientSecret: String? = null,
     private val diagnosticsPrefix: String = "oauth",
-    // Anthropic's /v1/oauth/token expects a JSON body (form-encoded → HTTP 400); Google's expects
-    // form-urlencoded. Default to form for back-compat (Antigravity); Claude opts into JSON.
     private val useJsonBody: Boolean = false,
     private val userAgent: String? = null,
     private val json: Json = Json { ignoreUnknownKeys = true },
@@ -94,10 +85,6 @@ class OAuthTokenClient(
             val dto = json.decodeFromString<TokenResponseDto>(body)
             val accessToken = dto.accessToken?.takeIf { it.isNotBlank() }
                 ?: return Result.Failure(
-                    // A 2xx response with no usable access token is a malformed/transient server
-                    // response, not proof the credential is invalid (that is 401/403, handled above).
-                    // Treat it as retryable Network — matching CodexTokenRefresher and the decode-error
-                    // branch below — so a transient glitch never forces a needs-reauth.
                     QuotaError.Network(
                         diagnosticsDigest = "${diagnosticsPrefix}_${stage}_no_access_token",
                     ),

@@ -9,11 +9,9 @@ import kotlinx.serialization.json.Json
 
 class CursorUsageClient(private val httpClient: ProviderHttpClient) {
     private val json = Json { ignoreUnknownKeys = true }
-    // CodexBar's token-based usage summary endpoint (cents-based plan / on-demand caps).
     private val url = "https://www.cursor.com/api/usage-summary"
 
     suspend fun fetchUsage(cookieValue: String): Result {
-        // The WebView captures only the cookie value; Cursor's API needs the full named cookie.
         val cookieHeader = if (cookieValue.contains('=')) {
             cookieValue
         } else {
