@@ -2,6 +2,7 @@ package com.kmnexus.codexmeter.providers.antigravity.network
 
 import com.kmnexus.codexmeter.core.network.ProviderHttpClient
 import com.kmnexus.codexmeter.domain.refresh.QuotaError
+import com.kmnexus.codexmeter.providers.antigravity.AntigravityTestFixtures
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -38,7 +39,7 @@ class AntigravityQuotaClientTest {
 
         val loadCodeAssist = server.takeRequest()
         assertEquals("/v1internal:loadCodeAssist", loadCodeAssist.url.encodedPath)
-        assertEquals("antigravity/hub/2.9.1 android/arm64", loadCodeAssist.headers["User-Agent"])
+        assertEquals("antigravity/hub/2.39.0 android/arm64", loadCodeAssist.headers["User-Agent"])
         val summary = server.takeRequest()
         assertEquals("/v1internal:retrieveUserQuotaSummary", summary.url.encodedPath)
         assertTrue(summary.body?.utf8().orEmpty().contains("\"project\":\"proj-1\""))
@@ -225,6 +226,52 @@ class AntigravityQuotaClientTest {
         assertEquals(0.0, byModel.getValue("claude-sonnet-4").remainingFraction!!, 0.0)
     }
 
+    @Test
+    fun `gemini 4 production summary short-circuits without fetching available models`() = runTest {
+        server.enqueue(codeAssistResponse(project = "proj-1"))
+        server.enqueue(
+            MockResponse.Builder()
+                .code(200)
+                .body(AntigravityTestFixtures.gemini4Summary)
+                .build(),
+        )
+
+        val result = newClient().fetchQuota("fake-access-token")
+
+        assertTrue(result is AntigravityQuotaClient.Result.Success)
+        val success = result as AntigravityQuotaClient.Result.Success
+        val summary = success.summary
+        assertTrue(summary != null)
+        // The production payload (hub 2.18+) carries the Gemini group alongside the
+        // Claude/GPT group, so the client must treat it as a known summary and stop after
+        // exactly two requests: no fetchAvailableModels and no retrieveUserQuota fallback.
+        assertTrue(summary!!.hasKnownQuotaSummary())
+        assertTrue(success.models.isEmpty())
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `legacy hub 2-9-1 production summary lacks the gemini group yet still short-circuits`() = runTest {
+        server.enqueue(codeAssistResponse(project = "proj-1"))
+        server.enqueue(
+            MockResponse.Builder()
+                .code(200)
+                .body(AntigravityTestFixtures.legacyHubSummary)
+                .build(),
+        )
+
+        val result = newClient().fetchQuota("fake-access-token")
+
+        assertTrue(result is AntigravityQuotaClient.Result.Success)
+        val success = result as AntigravityQuotaClient.Result.Success
+        // This is the pre-fix production shape behind GitHub issue #16: the server answers
+        // hub/2.9.1 with only the Claude/GPT group. The summary still counts as known, the
+        // client short-circuits, and the Gemini family never reaches the mapper.
+        assertTrue(success.summary != null)
+        assertTrue(success.models.isEmpty())
+        assertEquals(2, server.requestCount)
+    }
+
     private fun newClient(): AntigravityQuotaClient {
         val rootUrl = server.url("/").toString().trimEnd('/')
         return AntigravityQuotaClient(
@@ -291,4 +338,5 @@ class AntigravityQuotaClientTest {
                     """{"modelId":"veo-3","remainingFraction":0.8,"resetTime":"2026-06-03T00:00:00Z"}]}""",
             )
             .build()
+
 }
