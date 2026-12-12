@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.2] - 2026-12-12
+
+### Fixed
+- 修复上游 Antigravity 升级 Gemini 4 后，手机端首页 Gemini 额度卡片整体消失的问题：服务端按 User-Agent 版本门控配额数据，`hub/2.15` 及以下版本的摘要响应根本不含 Gemini 分组，UA 升级为 `antigravity/hub/2.39.0` 后 Gemini 5 小时/每周窗口（含真实剩余量与重置倒计时）恢复显示。
+
 ## [0.3.1] - 2026-11-28
 
 ### Fixed
