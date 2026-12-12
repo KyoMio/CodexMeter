@@ -458,4 +458,73 @@ class AntigravitySummaryMappingTest {
 
         assertTrue(snapshot.windows.isEmpty())
     }
+
+    @Test
+    fun `gemini 4 production summary maps both families with real gemini lanes`() {
+        // hub/2.39.0 production shape (GitHub issue #16): the Gemini group carries real
+        // fractions and resetTimes while the full Claude/GPT summary buckets carry none.
+        // The fixture is shared verbatim with the network client tests; see
+        // AntigravityTestFixtures for provenance and the sanitization note.
+        val snapshot = mapSummary(AntigravityTestFixtures.gemini4Summary)
+        val byId = snapshot.windows.associateBy { it.windowId.value }
+
+        // The Gemini card the user lost: both lanes present with real usage and countdowns.
+        assertEquals(
+            setOf(
+                "antigravity_gemini_5h_window",
+                "antigravity_gemini_weekly_window",
+                "antigravity_claude_gpt_5h_window",
+                "antigravity_claude_gpt_weekly_window",
+            ),
+            byId.keys,
+        )
+        val gemini5h = byId.getValue("antigravity_gemini_5h_window")
+        // (1 - 0.65384996) truncates to 34, matching the desktop client's ~65% remaining.
+        assertEquals(34, gemini5h.usedPercent)
+        assertEquals(18_000, gemini5h.limitWindowSeconds)
+        assertEquals(Instant.parse("2026-06-01T04:11:45Z"), gemini5h.resetAt)
+        assertEquals(QuotaWindowAvailability.Available, gemini5h.availability)
+
+        val geminiWeekly = byId.getValue("antigravity_gemini_weekly_window")
+        assertEquals(14, geminiWeekly.usedPercent)
+        assertEquals(604_800, geminiWeekly.limitWindowSeconds)
+        assertEquals(Instant.parse("2026-06-06T02:46:40Z"), geminiWeekly.resetAt)
+
+        // These full Claude/GPT summary buckets carry no countdown in this capture — how
+        // the summary behaves once usage starts dropping below full is unverified.
+        val claudeGpt5h = byId.getValue("antigravity_claude_gpt_5h_window")
+        assertEquals(0, claudeGpt5h.usedPercent)
+        assertNull(claudeGpt5h.resetAt)
+        assertEquals(QuotaWindowAvailability.Available, claudeGpt5h.availability)
+
+        // Family order stays Gemini first and the primary candidate is the fullest Gemini lane.
+        assertEquals(
+            listOf(
+                "antigravity_gemini_5h_window",
+                "antigravity_gemini_weekly_window",
+                "antigravity_claude_gpt_5h_window",
+                "antigravity_claude_gpt_weekly_window",
+            ),
+            snapshot.windows.map { it.windowId.value },
+        )
+        assertEquals(
+            "antigravity_gemini_5h_window",
+            snapshot.windows.first { it.isPrimaryCandidate }.windowId.value,
+        )
+    }
+
+    @Test
+    fun `legacy hub ua production summary maps only claude gpt windows without gemini`() {
+        // hub/2.9.1 production shape behind issue #16: only the Claude/GPT group is returned.
+        // This documents the pre-fix failure mode — the Gemini family is absent upstream,
+        // so nothing the mapper does could ever render its card.
+        val snapshot = mapSummary(AntigravityTestFixtures.legacyHubSummary)
+        val byId = snapshot.windows.associateBy { it.windowId.value }
+
+        assertEquals(
+            setOf("antigravity_claude_gpt_5h_window", "antigravity_claude_gpt_weekly_window"),
+            byId.keys,
+        )
+        assertTrue(byId.keys.none { it.contains("gemini") })
+    }
 }

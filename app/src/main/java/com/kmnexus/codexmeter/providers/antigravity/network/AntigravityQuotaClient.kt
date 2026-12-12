@@ -315,8 +315,14 @@ class AntigravityQuotaClient(
         private const val DEFAULT_BASE_URL = "https://cloudcode-pa.googleapis.com"
         private const val DEFAULT_SUMMARY_BASE_URL = "https://daily-cloudcode-pa.googleapis.com"
 
-        /** The quota endpoints require the Hub client family (Cloud Code) user agent. */
-        const val USER_AGENT = "antigravity/hub/2.9.1 android/arm64"
+        /**
+         * The quota endpoints require the Hub client family (Cloud Code) user agent.
+         * The server version-gates Gemini 4 quota data: hub versions up to 2.15 receive a
+         * summary without the Gemini group at all, while 2.18 and newer receive both the
+         * Gemini and the Claude/GPT groups (measured against production on 2026-12-12,
+         * GitHub issue #16).
+         */
+        const val USER_AGENT = "antigravity/hub/2.39.0 android/arm64"
         private const val LOAD_CODE_ASSIST_BODY =
             """{"metadata":{"ideType":"ANTIGRAVITY","platform":"PLATFORM_UNSPECIFIED","pluginType":"GEMINI"}}"""
         private const val EMPTY_BODY = "{}"
